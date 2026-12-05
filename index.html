@@ -1,0 +1,3078 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WorkStyle Compass — 職場風格雷達（互動模擬評估與團隊報告）</title>
+<style>
+  :root {
+    --bg: #F4F6F9;
+    --surface: #FFFFFF;
+    --surface-alt: #F8FAFC;
+    --border: #CBD5E1;
+    --border-light: #E2E8F0;
+    --text: #0F172A;
+    --text-secondary: #334155;
+    --text-muted: #64748B;
+    --primary: #1D4ED8;
+    --primary-hover: #1E40AF;
+    --primary-soft: #EFF6FF;
+
+    /* High-saturation, distinct palette for 4 styles */
+    --col-D: #008955;      /* Deep Emerald Green */
+    --col-D-soft: #E6F7F0;
+    --col-I: #E11D48;      /* Vivid Crimson Rose */
+    --col-I-soft: #FFF1F2;
+    --col-S: #0066CC;      /* Vivid Cobalt Blue */
+    --col-S-soft: #EFF6FF;
+    --col-C: #D97706;      /* Rich Amber Gold */
+    --col-C-soft: #FFFBEB;
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+    --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.08);
+    --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.14);
+  }
+
+  * { box-sizing: border-box; }
+  html { font-size: 16px; scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Focus accessibility */
+  :focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  /* Top Navigation */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border-light);
+    padding: 10px 16px;
+  }
+  .topbar-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 800;
+    font-size: 1.05rem;
+    color: var(--text);
+    cursor: pointer;
+    border: none;
+    background: none;
+    padding: 4px;
+    min-height: 44px;
+  }
+  .brand-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: conic-gradient(var(--col-I) 0 90deg, var(--col-S) 90deg 180deg, var(--col-C) 180deg 270deg, var(--col-D) 270deg 360deg);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .brand-badge::after {
+    content: "";
+    width: 14px;
+    height: 14px;
+    background: #fff;
+    border-radius: 50%;
+  }
+  .brand-sub {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    display: block;
+    line-height: 1.2;
+    text-align: left;
+  }
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 16px;
+    border-radius: var(--radius-sm);
+    font-size: 0.94rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1.5px solid transparent;
+    transition: background 180ms, border-color 180ms, transform 120ms, color 180ms;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+  .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
+  .btn-secondary:hover:not(:disabled) { background: var(--surface-alt); border-color: #94A3B8; }
+  .btn-ghost { background: transparent; color: var(--text-secondary); }
+  .btn-ghost:hover:not(:disabled) { background: #E2E8F0; color: var(--text); }
+  .btn-danger { background: #DC2626; color: #fff; }
+  .btn-danger:hover:not(:disabled) { background: #B91C1C; }
+  .btn-sm { min-height: 38px; padding: 6px 12px; font-size: 0.85rem; }
+
+  /* Container */
+  .container {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 24px 16px 64px;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 20px;
+  }
+  .card-title {
+    margin: 0 0 8px;
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .card-subtitle {
+    margin: 0 0 18px;
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+  }
+
+  /* Forms */
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+  .field label {
+    display: block;
+    font-weight: 700;
+    font-size: 0.9rem;
+    margin-bottom: 6px;
+    color: var(--text);
+  }
+  .field input[type="text"],
+  .field input[type="password"],
+  .field select,
+  .field textarea {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 1rem;
+    font-family: inherit;
+    color: var(--text);
+    background: #fff;
+  }
+  .field textarea { min-height: 78px; resize: vertical; }
+  .field-hint {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+  .consent-box {
+    background: var(--primary-soft);
+    border: 1.5px solid #BFDBFE;
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    margin: 18px 0;
+  }
+  .consent-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    cursor: pointer;
+    font-size: 0.92rem;
+    color: var(--text);
+  }
+  .consent-label input {
+    width: 22px;
+    height: 22px;
+    margin-top: 2px;
+    flex-shrink: 0;
+    accent-color: var(--primary);
+  }
+
+  /* Progress bar */
+  .progress-wrap {
+    margin-bottom: 20px;
+  }
+  .progress-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+  }
+  .progress-bar {
+    height: 10px;
+    background: #E2E8F0;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--primary);
+    width: 0%;
+    transition: width 220ms ease;
+  }
+
+  /* Question Item */
+  .q-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border-light);
+    border-radius: var(--radius-md);
+    padding: 18px;
+    margin-bottom: 14px;
+    transition: border-color 180ms;
+  }
+  .q-card.answered { border-color: #93C5FD; background: #FAFCFF; }
+  .q-card.unanswered-error { border-color: #DC2626; background: #FEF2F2; }
+  .q-text {
+    font-weight: 700;
+    font-size: 1.02rem;
+    margin: 0 0 14px;
+    color: var(--text);
+  }
+  .q-num {
+    display: inline-block;
+    min-width: 28px;
+    color: var(--primary);
+  }
+  .likert-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+  }
+  .likert-btn {
+    min-height: 52px;
+    padding: 8px 4px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-family: inherit;
+    transition: all 150ms;
+  }
+  .likert-btn:hover { border-color: var(--primary); background: var(--primary-soft); }
+  .likert-btn.selected {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(29, 78, 216, 0.28);
+  }
+  .likert-num { font-size: 1rem; font-weight: 800; line-height: 1.1; }
+  .likert-lbl { font-size: 0.72rem; font-weight: 600; text-align: center; line-height: 1.15; }
+
+  /* Continuum Slider (Tie-Breaker) */
+  .continuum-card {
+    background: #FFFDF7;
+    border: 1.5px solid #FDE68A;
+    border-radius: var(--radius-md);
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .continuum-poles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 14px;
+  }
+  .pole-box {
+    background: #fff;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    font-size: 0.92rem;
+    font-weight: 600;
+  }
+  .pole-box.right { text-align: right; }
+  .slider-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .slider-wrap input[type="range"] {
+    width: 100%;
+    height: 36px;
+    accent-color: var(--primary);
+    cursor: pointer;
+  }
+  .slider-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  /* Report Tabs */
+  .tab-bar {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    margin-bottom: 18px;
+    border-bottom: 2px solid var(--border-light);
+  }
+  .tab-btn {
+    min-height: 44px;
+    padding: 10px 16px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-weight: 700;
+    font-size: 0.94rem;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    cursor: pointer;
+    white-space: nowrap;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -8px;
+  }
+  .tab-btn:hover { color: var(--primary); background: var(--primary-soft); }
+  .tab-btn.active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+    background: var(--primary-soft);
+  }
+
+  /* Visual Grid for Maps */
+  .maps-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+  .map-panel {
+    background: var(--surface-alt);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-md);
+    padding: 18px;
+    text-align: center;
+  }
+  .map-panel h3 {
+    margin: 0 0 6px;
+    font-size: 1.05rem;
+    color: var(--text);
+  }
+  .map-panel p.map-cap {
+    margin: 0 0 12px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+  .svg-holder {
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
+  }
+  .svg-holder svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  /* Style Pill & Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    border: 1px solid transparent;
+  }
+  .badge-D { background: var(--col-D-soft); color: #005C39; border-color: #86EFAC; }
+  .badge-I { background: var(--col-I-soft); color: #9F1239; border-color: #FDA4AF; }
+  .badge-S { background: var(--col-S-soft); color: #00478F; border-color: #93C5FD; }
+  .badge-C { background: var(--col-C-soft); color: #92400E; border-color: #FCD34D; }
+  .badge-warn { background: #FEF3C7; color: #92400E; border-color: #F59E0B; }
+  .badge-info { background: #E0F2FE; color: #075985; border-color: #38BDF8; }
+  .badge-neutral { background: #F1F5F9; color: #334155; border-color: #CBD5E1; }
+
+  /* Inclination 3-mini-ring comparison */
+  .inc-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .inc-card {
+    border: 1.5px solid var(--border-light);
+    border-radius: var(--radius-md);
+    padding: 12px 8px;
+    text-align: center;
+    background: #fff;
+  }
+  .inc-card.active {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.15);
+  }
+  .inc-card strong { display: block; font-size: 0.9rem; margin-top: 6px; }
+  .inc-card span { font-size: 0.78rem; color: var(--text-muted); }
+
+  /* Page 4 Personalized Paragraphs */
+  .para-item {
+    border: 1.5px solid var(--border-light);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    margin-bottom: 14px;
+    background: #fff;
+  }
+  .para-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .para-tag {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .mark-group {
+    display: flex;
+    gap: 6px;
+  }
+  .mark-btn {
+    min-height: 36px;
+    min-width: 68px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mark-btn.active-yes { background: #059669; border-color: #059669; color: #fff; }
+  .mark-btn.active-no { background: #DC2626; border-color: #DC2626; color: #fff; }
+  .mark-btn.active-unsure { background: #D97706; border-color: #D97706; color: #fff; }
+
+  .sent-span {
+    cursor: pointer;
+    border-radius: 4px;
+    padding: 2px 1px;
+    transition: background 140ms;
+  }
+  .sent-span:hover { background: #FEF08A; }
+  .sent-span.underlined {
+    background: #FEF08A;
+    text-decoration: underline;
+    text-decoration-thickness: 2.5px;
+    text-decoration-color: #B45309;
+    text-underline-offset: 4px;
+    font-weight: 600;
+  }
+
+  /* Principles & Quadrants Grid */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  .quad-box {
+    border-radius: var(--radius-md);
+    padding: 16px;
+    border-left: 6px solid;
+    background: var(--surface-alt);
+  }
+  .quad-D { border-left-color: var(--col-D); background: var(--col-D-soft); }
+  .quad-I { border-left-color: var(--col-I); background: var(--col-I-soft); }
+  .quad-S { border-left-color: var(--col-S); background: var(--col-S-soft); }
+  .quad-C { border-left-color: var(--col-C); background: var(--col-C-soft); }
+
+  /* Admin Table */
+  .table-wrap { overflow-x: auto; }
+  table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+  table.data-table th, table.data-table td {
+    padding: 12px 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--border-light);
+    vertical-align: middle;
+  }
+  table.data-table th {
+    background: var(--surface-alt);
+    font-weight: 700;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  /* Priority Heatmap Bar */
+  .heat-row {
+    display: grid;
+    grid-template-columns: 130px 1fr 62px;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 0.9rem;
+  }
+  .heat-track {
+    height: 16px;
+    background: #E2E8F0;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .heat-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 300ms ease;
+  }
+
+  /* Sandbox Sliders */
+  .sandbox-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+  }
+  .sb-item {
+    background: var(--surface-alt);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+  }
+  .sb-item label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .sb-item input[type="range"] { width: 100%; accent-color: var(--primary); }
+
+  /* Live Projection Overlay */
+  .projection-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: #0F172A;
+    color: #F8FAFC;
+    overflow-y: auto;
+    padding: 24px;
+    display: none;
+  }
+  .projection-overlay.open { display: block; }
+  .proj-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+  }
+  .proj-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 24px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #334155;
+  }
+  .proj-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 24px;
+    align-items: center;
+  }
+  @media (max-width: 900px) {
+    .proj-grid { grid-template-columns: 1fr; }
+  }
+  .proj-card {
+    background: #FFFFFF;
+    color: var(--text);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(15, 23, 42, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    background: #fff;
+    border-radius: var(--radius-lg);
+    max-width: 520px;
+    width: 100%;
+    padding: 24px;
+    box-shadow: var(--shadow-lg);
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #0F172A;
+    color: #fff;
+    padding: 12px 20px;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    z-index: 200;
+    opacity: 0;
+    transition: transform 220ms, opacity 220ms;
+    pointer-events: none;
+    max-width: 90vw;
+    text-align: center;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  .disclaimer-footer {
+    max-width: 1080px;
+    margin: 24px auto 0;
+    padding: 16px;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    border-top: 1px solid var(--border-light);
+  }
+
+  .hidden { display: none !important; }
+
+  /* Responsive tweaks */
+  @media (max-width: 600px) {
+    .card { padding: 16px; }
+    .likert-lbl { font-size: 0.66rem; }
+    .continuum-poles { grid-template-columns: 1fr; gap: 8px; }
+    .pole-box.right { text-align: left; }
+    .inc-grid { grid-template-columns: 1fr; }
+    .heat-row { grid-template-columns: 105px 1fr 54px; font-size: 0.82rem; }
+  }
+
+  /* Print / PDF Styling */
+  @media print {
+    @page { size: A4 portrait; margin: 14mm; }
+    body { background: #fff; color: #000; font-size: 11pt; }
+    .no-print, .topbar, .tab-bar, .toast, .modal-backdrop, .projection-overlay { display: none !important; }
+    .container { max-width: 100%; padding: 0; margin: 0; }
+    .card { box-shadow: none; border: 1px solid #CBD5E1; break-inside: avoid; page-break-inside: avoid; padding: 14px; margin-bottom: 12px; }
+    .print-section { display: block !important; }
+    .print-break { page-break-before: always; break-before: page; }
+    .maps-grid { grid-template-columns: 1fr 1fr !important; gap: 12px !important; }
+    .svg-holder { max-width: 280px; }
+    .mark-group { display: none !important; }
+    .print-mark-badge { display: inline-block !important; }
+    .disclaimer-footer { display: block !important; font-size: 8.5pt; margin-top: 16px; }
+  }
+  .print-mark-badge { display: none; font-size: 0.8rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; border: 1px solid #94A3B8; }
+</style>
+</head>
+<body>
+
+<header class="topbar no-print">
+  <div class="topbar-inner">
+    <button class="brand" id="btnHome" type="button" aria-label="返回主頁">
+      <span class="brand-badge" aria-hidden="true"></span>
+      <span>
+        WorkStyle Compass
+        <span class="brand-sub">職場風格雷達 · 8 軸環形互動模擬器</span>
+      </span>
+    </button>
+    <div class="top-actions">
+      <span id="cloudStatusBadge" class="badge badge-neutral" title="儲存模式狀態">本機模式</span>
+      <button class="btn btn-secondary btn-sm" id="btnOpenHistory" type="button">我的紀錄</button>
+      <button class="btn btn-secondary btn-sm" id="btnOpenAdmin" type="button">導師後台</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- ==================== VIEW 1: LANDING / INTRO ==================== -->
+  <section id="viewIntro" class="card">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:10px;">
+      <div>
+        <span class="badge badge-info">8 軸環形模型 · 自適應平手追問 · 動態優先事項陰影</span>
+        <h1 class="card-title" style="margin-top:10px; font-size:1.6rem;">歡迎使用 WorkStyle Compass（職場風格雷達）</h1>
+      </div>
+    </div>
+    <p class="card-subtitle">
+      本互動評估包含 <strong>24 條原創香港職場情境題</strong>（約 2–3 分鐘完成）。系統採用 8 軸環形向量演算法（Circumplex Vector Model），並在作答出現拉鋸或不一致時自動觸發 <strong>Continuum 追問拉桿題</strong>，為你繪製 12 區風格圓點、傾向強度（Slight / Moderate / Strong）及 8 大優先事項動態陰影圖。
+    </p>
+
+    <div class="form-grid">
+      <div class="field">
+        <label for="inputSessionCode">場次代碼（Session Code）</label>
+        <input type="text" id="inputSessionCode" value="DEMO-2026" placeholder="例如：TEAM-202612" autocomplete="off">
+        <div class="field-hint">同一場次的同事輸入相同代碼，導師即可整合團隊報告。</div>
+      </div>
+      <div class="field">
+        <label for="inputName">你的稱呼 / 花名（顯示於報告）</label>
+        <input type="text" id="inputName" placeholder="例如：Alex / 阿明" autocomplete="name">
+        <div class="field-hint">可使用英文名或花名，隨時可於投屏模式隱藏實名。</div>
+      </div>
+    </div>
+
+    <div class="consent-box">
+      <label class="consent-label">
+        <input type="checkbox" id="chkConsent">
+        <span>
+          <strong>私隱及用途同意聲明：</strong>我明白本工具僅供內部溝通風格練習與培訓模擬用途，<strong>絕不用於績效評核（Appraisal）或任何人事評估</strong>。所有風格均同等寶貴，並無優劣之分。
+        </span>
+      </label>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
+      <button class="btn btn-primary" id="btnStartQuiz" type="button">開始 24 題評估</button>
+      <button class="btn btn-secondary hidden" id="btnResumeDraft" type="button">繼續未完成進度</button>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 2: 24-ITEM QUIZ ==================== -->
+  <section id="viewQuiz" class="hidden">
+    <div class="card">
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span id="quizProgressText">已完成 0 / 24 題</span>
+          <span id="quizSessionPill" class="badge badge-neutral"></span>
+        </div>
+        <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="24" aria-valuenow="0" id="quizProgressBar">
+          <div class="progress-fill" id="quizProgressFill"></div>
+        </div>
+      </div>
+      <p class="card-subtitle" style="margin-bottom:0;">
+        請憑你在<strong>日常工作情境</strong>中的第一直覺作答（1 = 非常不同意，5 = 非常同意）。答案並無對錯，切勿過度思考。
+      </p>
+    </div>
+
+    <div id="questionsContainer"></div>
+
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <button class="btn btn-ghost" id="btnCancelQuiz" type="button">返回主頁</button>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <span id="quizErrorMsg" style="color:#DC2626; font-weight:700; font-size:0.9rem;"></span>
+        <button class="btn btn-primary" id="btnSubmitStage1" type="button">提交並分析結果</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 3: ADAPTIVE TIE-BREAKER ==================== -->
+  <section id="viewTieBreaker" class="hidden">
+    <div class="card">
+      <span class="badge badge-warn">自適應精準校準（Adaptive Tie-Breaker）</span>
+      <h2 class="card-title" style="margin-top:10px;">只需多花 30 秒：協助我們鎖定你的精準位置</h2>
+      <p class="card-subtitle" id="tieBreakerReason">
+        系統偵測到你在個別風格維度上非常接近或展現多元彈性。請比較以下左右兩端描述，將拉桿推向<strong>較接近你自然工作反應</strong>的一邊。
+      </p>
+
+      <div id="continuumContainer"></div>
+
+      <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:16px;">
+        <button class="btn btn-primary" id="btnSubmitTieBreaker" type="button">完成校準並生成報告</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 4: PERSONAL REPORT ==================== -->
+  <section id="viewReport" class="hidden">
+    <!-- Report Banner -->
+    <div class="card" id="reportHeaderCard">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">
+        <div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;" id="reportHeaderBadges"></div>
+          <h1 class="card-title" id="reportMainTitle" style="font-size:1.55rem; margin-bottom:4px;">個人職場風格報告</h1>
+          <p style="margin:0; color:var(--text-secondary); font-size:0.92rem;" id="reportMetaLine"></p>
+        </div>
+        <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" id="btnShareLink" type="button">分享結果連結</button>
+          <button class="btn btn-secondary btn-sm" id="btnExportJson" type="button">匯出紀錄檔 (.json)</button>
+          <button class="btn btn-primary btn-sm" id="btnPrintReport" type="button">匯出 / 列印 PDF</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="tab-bar no-print" role="tablist" aria-label="報告分頁">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="tabPrinciples" type="button">1. 解讀基石</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="tabMaps" type="button">2. 圓點與陰影地圖</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="tabProfile" type="button">3. 深度解讀與劃線</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="tabSharing" type="button">4. 小組分享卡</button>
+    </div>
+
+    <!-- TAB 1: Cornerstone Principles -->
+    <div id="tabPrinciples" class="print-section">
+      <div class="card">
+        <h2 class="card-title">解讀基石原則（Cornerstone Principles）</h2>
+        <p class="card-subtitle">在細看個人分析之前，請先記住這 5 項核心共識——所有風格均沒有好壞之分。</p>
+        <div class="grid-2" style="margin-bottom:20px;">
+          <div class="para-item" style="margin:0; border-left:4px solid var(--primary);">
+            <strong>1. 所有風格同等寶貴</strong><br>
+            <span style="font-size:0.9rem; color:var(--text-secondary);">D、I、S、C 四種風格及 8 大優先事項皆具獨特價值，每個人本質上都是四種風格的混合體。</span>
+          </div>
+          <div class="para-item" style="margin:0; border-left:4px solid var(--primary);">
+            <strong>2. 非單一決定因素</strong><br>
+            <span style="font-size:0.9rem; color:var(--text-secondary);">你的工作風格亦受人生經驗、專業訓練、崗位要求及成熟度影響，報告絕非用來標籤或限制你。</span>
+          </div>
+          <div class="para-item" style="margin:0; border-left:4px solid var(--primary);">
+            <strong>3. 認識自己是第一步</strong><br>
+            <span style="font-size:0.9rem; color:var(--text-secondary);">覺察自己最自然省力的工作節奏與壓力來源，是提升職場協作效能的起點。</span>
+          </div>
+          <div class="para-item" style="margin:0; border-left:4px solid var(--primary);">
+            <strong>4. 理解他人、建立互信</strong><br>
+            <span style="font-size:0.9rem; color:var(--text-secondary);">明白同事背後重視的優先次序與你不同，便能用更有效、具同理心的方式溝通合作。</span>
+          </div>
+        </div>
+
+        <h3 style="margin:18px 0 12px; font-size:1.08rem;">四大基礎風格速覽（D · I · S · C）</h3>
+        <div class="grid-2">
+          <div class="quad-box quad-D">
+            <strong style="color:#005C39; font-size:1.05rem;">D — 果斷推動（Dominance）</strong>
+            <p style="margin:6px 0 0; font-size:0.9rem;">直接、果斷、意志堅定、目標與結果導向，勇於迎接挑戰及推動進展。</p>
+          </div>
+          <div class="quad-box quad-I">
+            <strong style="color:#9F1239; font-size:1.05rem;">I — 熱情感染（Influence）</strong>
+            <p style="margin:6px 0 0; font-size:0.9rem;">外向、熱情、樂觀、富感染力，重視人際互動、激勵氣氛與集體協作。</p>
+          </div>
+          <div class="quad-box quad-S">
+            <strong style="color:#00478F; font-size:1.05rem;">S — 穩健協作（Steadiness）</strong>
+            <p style="margin:6px 0 0; font-size:0.9rem;">平和、包容、有耐性、謙遜圓融，重視團隊和諧、穩定步伐與支援他人。</p>
+          </div>
+          <div class="quad-box quad-C">
+            <strong style="color:#92400E; font-size:1.05rem;">C — 精準分析（Conscientiousness）</strong>
+            <p style="margin:6px 0 0; font-size:0.9rem;">分析型、審慎、精準、有系統，重視客觀邏輯、高標準品質與周密規劃。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: Dot Placement & Shading Maps -->
+    <div id="tabMaps" class="print-section print-break hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h2 class="card-title" style="margin-bottom:2px;">你的風格定位與優先事項陰影圖</h2>
+            <p style="margin:0; font-size:0.9rem; color:var(--text-secondary);">由 8 條獨立量表向量合力計算，呈現 12 區落點、離心距離與 8 大優先事項分佈。</p>
+          </div>
+          <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" id="btnDownloadShadingPng" type="button">下載高清陰影圖 (PNG)</button>
+            <button class="btn btn-secondary btn-sm" id="btnDownloadDotPng" type="button">下載圓點地圖 (PNG)</button>
+          </div>
+        </div>
+
+        <div class="maps-grid">
+          <!-- Left: 12-Region Dot Map -->
+          <div class="map-panel">
+            <h3>12 區圓點定位圖（Your Dot）</h3>
+            <p class="map-cap" id="dotMapCaption"></p>
+            <div class="svg-holder" id="dotMapSvgHolder"></div>
+            <div id="borderlineNotice" class="hidden" style="margin-top:12px; padding:10px 12px; border-radius:8px; background:#FEF3C7; border:1px solid #F59E0B; text-align:left; font-size:0.86rem; color:#78350F;"></div>
+          </div>
+
+          <!-- Right: Priority Shading Map -->
+          <div class="map-panel">
+            <h3>8 大優先事項陰影圖（Map Shading）</h3>
+            <p class="map-cap">實色＝3 項核心優先事項；直紋＝額外延伸優先事項（黑字為生效項目）</p>
+            <div class="svg-holder" id="shadingMapSvgHolder"></div>
+            <div style="display:flex; justify-content:center; gap:14px; flex-wrap:wrap; margin-top:10px; font-size:0.8rem; color:var(--text-secondary);">
+              <span><strong style="display:inline-block;width:14px;height:14px;background:#334155;vertical-align:-2px;border-radius:3px;margin-right:4px;"></strong>實色：核心 3 項</span>
+              <span><strong style="display:inline-block;width:14px;height:14px;background:repeating-linear-gradient(90deg,#334155 0 2px,#fff 2px 5px);border:1px solid #94A3B8;vertical-align:-2px;border-radius:3px;margin-right:4px;"></strong>直紋：額外延伸項</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inclination 3-circle comparison -->
+        <div style="margin-top:22px; padding-top:18px; border-top:1px solid var(--border-light);">
+          <h3 style="margin:0 0 6px; font-size:1.05rem;">你的傾向強度（Your Inclination）</h3>
+          <p id="inclinationExplain" style="margin:0 0 12px; font-size:0.92rem; color:var(--text-secondary);"></p>
+          <div class="inc-grid" id="inclinationCards"></div>
+        </div>
+
+        <!-- Active Priorities Summary -->
+        <div style="margin-top:22px; padding-top:18px; border-top:1px solid var(--border-light);">
+          <h3 style="margin:0 0 10px; font-size:1.05rem;">你的職場優先事項解說（Priorities Breakdown）</h3>
+          <div class="grid-2" id="prioritiesBreakdown"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: Personalized Story & Markings -->
+    <div id="tabProfile" class="print-section print-break hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+          <div>
+            <h2 class="card-title" id="profileStyleHeading">你的風格深度解讀</h2>
+            <p class="card-subtitle" style="margin-bottom:0;">
+              <strong>互動練習指令：</strong>逐段閱讀並點擊右方標記 <code>✓ 似我</code> / <code>✗ 唔似</code> / <code>? 唔確定</code>，再<strong>直接點擊文字</strong>，選出最能代表你的 <strong>3 句說話劃底線</strong>（系統會自動儲存）。
+            </p>
+          </div>
+          <div class="no-print">
+            <span class="badge badge-info" id="underlineCounter">已劃底線：0 / 3 句</span>
+          </div>
+        </div>
+
+        <div id="profileParagraphs"></div>
+      </div>
+    </div>
+
+    <!-- TAB 4: Group Sharing Card -->
+    <div id="tabSharing" class="print-section print-break hidden">
+      <div class="card">
+        <h2 class="card-title">小組分享提示卡（Sharing Guide）</h2>
+        <p class="card-subtitle">以下已自動整合你的風格與劃底線句子。請為每句補充一個<strong>具體的日常工作或生活例子</strong>，方便工作坊交流。</p>
+
+        <div id="sharingSummaryBox" style="background:var(--surface-alt); border:1px solid var(--border-light); border-radius:var(--radius-md); padding:16px; margin-bottom:16px;"></div>
+
+        <div id="sharingExamplesList"></div>
+
+        <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
+          <button class="btn btn-secondary" id="btnCopySharingText" type="button">複製分享文字摘要</button>
+          <button class="btn btn-primary" id="btnPrintReport2" type="button">匯出完整 A4 報告 (PDF)</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 5: ADMIN / FACILITATOR DASHBOARD ==================== -->
+  <section id="viewAdmin" class="hidden">
+    <div class="card">
+      <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+        <div>
+          <span class="badge badge-info">Facilitator Hub</span>
+          <h1 class="card-title" style="margin-top:6px; margin-bottom:2px;">導師管理後台與團隊綜合報告</h1>
+          <p style="margin:0; font-size:0.9rem; color:var(--text-secondary);">管理場次、檢視受測者預警雷達、一鍵生成團隊報告（Group Report）及投屏演練。</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" id="btnAdminBackHome" type="button">返回測評主頁</button>
+          <button class="btn btn-secondary btn-sm" id="btnAdminSync" type="button">重新整理資料</button>
+          <button class="btn btn-ghost btn-sm" id="btnAdminLogout" type="button">登出後台</button>
+        </div>
+      </div>
+
+      <!-- Session Controls -->
+      <div class="no-print" style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; padding:14px; background:var(--surface-alt); border-radius:var(--radius-md); border:1px solid var(--border-light); margin-bottom:18px;">
+        <div class="field" style="flex:1; min-width:200px;">
+          <label for="adminSessionFilter">篩選場次（Session Code）</label>
+          <select id="adminSessionFilter"></select>
+        </div>
+        <div class="field" style="flex:1; min-width:200px;">
+          <label for="adminNewSession">建立新場次代碼</label>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="adminNewSession" placeholder="例如：TEAM-202612">
+            <button class="btn btn-primary btn-sm" id="btnCreateSession" type="button">建立</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" id="btnCopyInviteLink" type="button">複製場次邀請連結</button>
+          <button class="btn btn-secondary btn-sm" id="btnImportJsonTrigger" type="button">匯入同事 .json</button>
+          <input type="file" id="inputImportJson" accept=".json" class="hidden">
+        </div>
+      </div>
+
+      <!-- Admin Sub-Tabs -->
+      <div class="tab-bar no-print" role="tablist">
+        <button class="tab-btn active" data-admintab="adminTabRoster" type="button">受測者名單與預警雷達</button>
+        <button class="tab-btn" data-admintab="adminTabGroup" type="button">團隊綜合報告 (Group Report)</button>
+        <button class="tab-btn" data-admintab="adminTabSandbox" type="button">手動陰影沙盒 (演練)</button>
+        <button class="tab-btn" data-admintab="adminTabSettings" type="button">Supabase 雲端設定</button>
+      </div>
+
+      <!-- ADMIN TAB 1: Roster -->
+      <div id="adminTabRoster">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <strong id="rosterCountText">共 0 位受測者</strong>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" id="btnSeedDemoTeam" type="button">載入 6 人模擬團隊（即時體驗）</button>
+            <button class="btn btn-secondary btn-sm" id="btnExportCsv" type="button">匯出 CSV</button>
+            <button class="btn btn-danger btn-sm" id="btnClearSession" type="button">清空此場次數據</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>稱呼</th>
+                <th>場次</th>
+                <th>風格 / 傾向</th>
+                <th>生效優先事項</th>
+                <th>導師預警雷達（Facilitator Radar）</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="adminRosterBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ADMIN TAB 2: Group Report -->
+      <div id="adminTabGroup" class="hidden">
+        <div id="groupEmptyNotice" class="hidden" style="text-align:center; padding:32px; background:var(--surface-alt); border-radius:var(--radius-md);">
+          <p style="margin:0 0 12px; font-weight:700;">目前場次不足 2 人，未能生成團隊綜合報告。</p>
+          <button class="btn btn-primary btn-sm" id="btnSeedDemoTeam2" type="button">一鍵載入 6 人模擬團隊示範</button>
+        </div>
+
+        <div id="groupReportContent" class="hidden">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+            <div>
+              <h2 class="card-title" style="margin-bottom:2px;" id="groupReportTitle">團隊風格綜合報告</h2>
+              <span style="font-size:0.88rem; color:var(--text-secondary);" id="groupReportMeta"></span>
+            </div>
+            <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" id="btnOpenProjection" type="button">開啟投屏簡報模式（拍片專用）</button>
+              <button class="btn btn-secondary btn-sm" id="btnDownloadTeamPng" type="button">下載團隊地圖 (PNG)</button>
+              <button class="btn btn-secondary btn-sm" id="btnPrintGroupReport" type="button">列印 / 匯出團隊 PDF</button>
+            </div>
+          </div>
+
+          <div class="maps-grid">
+            <div class="map-panel">
+              <h3>團隊圓點總分佈圖（Team Map）</h3>
+              <p class="map-cap">呈現全組於 12 個風格區域的分佈密度與潛在盲區</p>
+              <div class="svg-holder" id="groupTeamMapHolder"></div>
+            </div>
+            <div class="map-panel" style="text-align:left;">
+              <h3 style="text-align:center;">四大象限分佈 &amp; 8 大優先事項熱度</h3>
+              <p class="map-cap" style="text-align:center;">顯示團隊整體最常聚焦的工作動力</p>
+              <div id="groupQuadSummary" style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:18px; text-align:center;"></div>
+              <div id="groupPriorityHeatmap"></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:18px; background:var(--surface-alt);">
+            <h3 style="margin:0 0 10px;">團隊協作觀察與引導建議（中性語言）</h3>
+            <div id="groupInsightsBody" style="font-size:0.94rem;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ADMIN TAB 3: Sandbox -->
+      <div id="adminTabSandbox" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h3 style="margin:0;">手動 8 軸陰影沙盒（Facilitator Sandbox）</h3>
+            <p style="margin:4px 0 0; font-size:0.88rem; color:var(--text-secondary);">拖拉以下 8 條量表分數，即時觀察圓點落點、傾斜距離與「實色＋直紋陰影」如何變化。</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" id="btnSbPresetCExtra" type="button">預設：C + 結果/熱情直紋</button>
+            <button class="btn btn-secondary btn-sm" id="btnSbPresetBorder" type="button">預設：SI / IS 踩界</button>
+            <button class="btn btn-secondary btn-sm" id="btnSbPresetCenter" type="button">預設：靠近圓心 (Slight)</button>
+          </div>
+        </div>
+
+        <div class="maps-grid">
+          <div>
+            <div class="sandbox-grid" id="sandboxSliders"></div>
+            <div style="margin-top:14px; padding:12px; background:var(--primary-soft); border-radius:var(--radius-sm); font-size:0.88rem;" id="sandboxReadout"></div>
+          </div>
+          <div class="map-panel">
+            <h3>即時陰影與圓點預覽</h3>
+            <div class="svg-holder" id="sandboxSvgHolder"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ADMIN TAB 4: Supabase Settings -->
+      <div id="adminTabSettings" class="hidden">
+        <h3 style="margin:0 0 8px;">雲端資料庫連接設定（Supabase）</h3>
+        <p style="font-size:0.9rem; color:var(--text-secondary); margin-top:0;">
+          本 HTML 預設於本機瀏覽器（<code>localStorage</code>）運作，方便即時單機練習。如欲部署至 <strong>Vercel / GitHub Pages</strong> 讓多位同事透過手機獨立作答並即時同步至後台，請填入你的 Supabase 專案憑證（或直接寫入原始碼頂部的 <code>CONFIG</code> 物件）。
+        </p>
+        <div class="form-grid">
+          <div class="field">
+            <label for="cfgSupabaseUrl">SUPABASE_URL</label>
+            <input type="text" id="cfgSupabaseUrl" placeholder="https://xxxxxxxx.supabase.co">
+          </div>
+          <div class="field">
+            <label for="cfgSupabaseKey">SUPABASE_ANON_KEY</label>
+            <input type="password" id="cfgSupabaseKey" placeholder="eyJhbGciOiJIUzI1NiIs...">
+          </div>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
+          <button class="btn btn-primary btn-sm" id="btnSaveSupabaseCfg" type="button">儲存並測試連線</button>
+          <button class="btn btn-secondary btn-sm" id="btnClearSupabaseCfg" type="button">切回純本機模式</button>
+        </div>
+        <div style="background:#0F172A; color:#E2E8F0; padding:14px; border-radius:var(--radius-sm); font-size:0.8rem; overflow-x:auto;">
+          <strong style="color:#93C5FD;">Supabase SQL 建表語法（交給 Muse 或貼入 Supabase SQL Editor 執行）：</strong>
+          <pre style="margin:8px 0 0; white-space:pre-wrap;">create table if not exists public.ws_sessions (
+  code text primary key,
+  title text,
+  is_active boolean default true,
+  created_at timestamptz default now()
+);
+
+create table if not exists public.ws_assessments (
+  id uuid primary key default gen_random_uuid(),
+  session_code text not null references public.ws_sessions(code) on delete cascade,
+  participant_token text not null,
+  display_name text not null,
+  payload jsonb not null,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+alter table public.ws_sessions enable row level security;
+alter table public.ws_assessments enable row level security;
+
+-- 簡化內部練習政策（正式上線建議配合 Supabase Auth 收緊讀取權限）
+create policy "public_read_sessions" on public.ws_sessions for select using (true);
+create policy "public_insert_sessions" on public.ws_sessions for insert with check (true);
+create policy "public_insert_assessments" on public.ws_assessments for insert with check (true);
+create policy "public_update_own_or_admin" on public.ws_assessments for update using (true);
+create policy "public_select_assessments" on public.ws_assessments for select using (true);
+create policy "public_delete_assessments" on public.ws_assessments for delete using (true);</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="disclaimer-footer">
+  WorkStyle Compass（職場風格雷達）· 本工具僅供內部溝通練習、引導教學演練與團隊風格模擬用途，並非正式心理測評或任何商業授權產品。
+</footer>
+
+<!-- ==================== LIVE PROJECTION OVERLAY ==================== -->
+<div class="projection-overlay" id="projectionOverlay" role="dialog" aria-modal="true" aria-label="投屏簡報模式">
+  <div class="proj-inner">
+    <div class="proj-bar">
+      <div>
+        <span class="badge badge-info">Live Projection Mode · 投屏模式</span>
+        <h2 style="margin:6px 0 0; font-size:1.5rem;" id="projTitle">團隊風格分佈地圖</h2>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-secondary btn-sm" id="btnToggleAnon" type="button">切換為匿名代號 (P1, P2...)</button>
+        <button class="btn btn-danger btn-sm" id="btnCloseProjection" type="button">離開投屏 (Esc)</button>
+      </div>
+    </div>
+    <div class="proj-grid">
+      <div class="proj-card" style="text-align:center;">
+        <h3 style="margin:0 0 10px;">團隊 12 區圓點總覽</h3>
+        <div style="max-width:520px; margin:0 auto;" id="projMapHolder"></div>
+      </div>
+      <div class="proj-card">
+        <h3 style="margin:0 0 12px;">8 大優先事項團隊熱度</h3>
+        <div id="projHeatHolder"></div>
+        <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-light);">
+          <h4 style="margin:0 0 8px;">現場互動討論問題</h4>
+          <ul id="projPrompts" style="margin:0; padding-left:20px; font-size:0.95rem;"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: ADMIN LOGIN / HISTORY ==================== -->
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
+  <div class="modal-box" id="modalContent"></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ==========================================================================
+   CONFIG — Muse 部署時可直接在此填入 Supabase 憑證（留空則以純本機模式運作）
+   ========================================================================== */
+const CONFIG = {
+  SUPABASE_URL: "https://ivdagncyytxdtrhivvvx.supabase.co",       // Workplace_disc project (2026-12-05)
+  SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml2ZGFnbmN5eXR4ZHRyaGl2dnZ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0Nzk1NTIsImV4cCI6MjExMjA1NTU1Mn0.TUlZ9MaEkFyns7KSsrwEU2JriIsGRh5BFYW4kJ1qtrU",  // legacy anon key (public)
+  ADMIN_PASSCODE: "9432"  // 導師後台通行碼（Eddie 指定 2026-12-05）
+};
+
+/* ==========================================================================
+   CORE CIRCUMPLEX DATA MODEL (8 Octants / 12 Regions / 8 Priorities)
+   Angle convention (SVG clockwise): 0° = 3 o'clock (East), 90° = 6 o'clock,
+   180° = 9 o'clock, 270° = 12 o'clock (North).
+   ========================================================================== */
+const QUAD_COLORS = {
+  D: { main: "#008955", light: "#E6F7F0", dark: "#005C39", name: "果斷推動", en: "Dominance" },
+  I: { main: "#E11D48", light: "#FFF1F2", dark: "#9F1239", name: "熱情感染", en: "Influence" },
+  S: { main: "#0066CC", light: "#EFF6FF", dark: "#00478F", name: "穩健協作", en: "Steadiness" },
+  C: { main: "#D97706", light: "#FFFBEB", dark: "#92400E", name: "精準分析", en: "Conscientiousness" }
+};
+
+// 8 Independent Octant Scales & Corresponding 8 Priorities (45° apart)
+const OCTANTS = [
+  { id: "DI", angle: 270, priorityEn: "ACTION",        priorityZh: "行動力", quad: "D", desc: "迅速啟動、推動改變、重視即時勢頭與突破現狀。" },
+  { id: "I",  angle: 315, priorityEn: "ENTHUSIASM",    priorityZh: "感染力", quad: "I", desc: "保持樂觀活力、感染他人、創造輕鬆投入的氣氛。" },
+  { id: "IS", angle: 0,   priorityEn: "COLLABORATION", priorityZh: "協作性", quad: "I", desc: "集思廣益、促進跨部門交流，相信團隊合作勝於單打獨鬥。" },
+  { id: "S",  angle: 45,  priorityEn: "SUPPORT",       priorityZh: "支援度", quad: "S", desc: "細心聆聽、體諒他人需要，願意在背後穩妥支援團隊。" },
+  { id: "SC", angle: 90,  priorityEn: "STABILITY",     priorityZh: "穩定性", quad: "S", desc: "偏好清晰有序與可預測的節奏，確保流程平穩可靠。" },
+  { id: "C",  angle: 135, priorityEn: "ACCURACY",      priorityZh: "精準度", quad: "C", desc: "注重邏輯、數據、細節與高標準品質，避免草率出錯。" },
+  { id: "CD", angle: 180, priorityEn: "CHALLENGE",     priorityZh: "挑戰精神", quad: "C", desc: "獨立思考、勇於質疑假設，透過嚴格檢視找出更佳方案。" },
+  { id: "D",  angle: 225, priorityEn: "RESULTS",       priorityZh: "結果導向", quad: "D", desc: "緊盯最終目標與實質成效，果斷排除障礙以達成任務。" }
+];
+
+// 12 Regions (each 30° clockwise from 0°)
+const REGIONS = [
+  { code: "SI", start: 0,   end: 30,  quad: "S", label: "SI 型（穩健協作 · 帶熱情互動）" },
+  { code: "S",  start: 30,  end: 60,  quad: "S", label: "S 型（穩健協作主導）" },
+  { code: "SC", start: 60,  end: 90,  quad: "S", label: "SC 型（穩健協作 · 帶精準守序）" },
+  { code: "CS", start: 90,  end: 120, quad: "C", label: "CS 型（精準分析 · 帶穩健踏實）" },
+  { code: "C",  start: 120, end: 150, quad: "C", label: "C 型（精準分析主導）" },
+  { code: "CD", start: 150, end: 180, quad: "C", label: "CD 型（精準分析 · 帶挑戰果斷）" },
+  { code: "DC", start: 180, end: 210, quad: "D", label: "DC 型（果斷推動 · 帶分析挑戰）" },
+  { code: "D",  start: 210, end: 240, quad: "D", label: "D 型（果斷推動主導）" },
+  { code: "DI", start: 240, end: 270, quad: "D", label: "DI 型（果斷推動 · 帶熱情行動）" },
+  { code: "ID", start: 270, end: 300, quad: "I", label: "ID 型（熱情感染 · 帶果斷行動）" },
+  { code: "I",  start: 300, end: 330, quad: "I", label: "I 型（熱情感染主導）" },
+  { code: "IS", start: 330, end: 360, quad: "I", label: "IS 型（熱情感染 · 帶溫暖協作）" }
+];
+
+// 24 Original HK Workplace Statements (3 per Octant — Clean-room original wording)
+const QUESTIONS = [
+  // DI - Action (270°)
+  { id: "q01", octant: "DI", text: "當團隊還在觀望時，我通常會率先踏出第一步，推動項目立即啟動。" },
+  { id: "q02", octant: "DI", text: "相比按部就班維持現狀，我更享受構思突破性變革並迅速付諸實行。" },
+  { id: "q03", octant: "DI", text: "面對緊迫死線，快速行動和保持高昂衝勁能讓我發揮出最佳狀態。" },
+  // I - Enthusiasm (315°)
+  { id: "q04", octant: "I",  text: "在跨部門會議或公司活動中，我很容易主動打開話匣子並炒熱氣氛。" },
+  { id: "q05", octant: "I",  text: "即使工作遇上阻滯，我也傾向保持樂觀，用正面能量鼓舞身邊同事。" },
+  { id: "q06", octant: "I",  text: "表達想法時，我喜歡用生動的故事或熱誠的語氣去感染聽眾。" },
+  // IS - Collaboration (0°)
+  { id: "q07", octant: "IS", text: "處理大型任務時，我更喜歡與不同同事集思廣益，多於獨自埋首完成。" },
+  { id: "q08", octant: "IS", text: "我非常重視團隊內部的融洽互信，會花心思維繫良好的同事關係。" },
+  { id: "q09", octant: "IS", text: "當大家意見分歧時，我樂於充當橋樑，協助各方找到彼此舒服的合作方案。" },
+  // S - Support (45°)
+  { id: "q10", octant: "S",  text: "同事遇上工作難題向我傾訴時，我通常能耐心細聽並給予溫和而務實的支援。" },
+  { id: "q11", octant: "S",  text: "我願意默默在背後做好配合工作，只要能幫團隊順利過關便很有滿足感。" },
+  { id: "q12", octant: "S",  text: "在提出反對意見前，我會先顧及對方的感受，盡量用婉轉不傷和氣的方式表達。" },
+  // SC - Stability (90°)
+  { id: "q13", octant: "SC", text: "工作流程清晰、節奏穩定且有跡可循的環境，最能讓我安心發揮所長。" },
+  { id: "q14", octant: "SC", text: "面對突如其來的大改動，我傾向先穩住陣腳，仔細評估對現有運作的影響。" },
+  { id: "q15", octant: "SC", text: "我相信既有的制度與經驗背後都有其原因，不會輕易為了求新而推翻一切。" },
+  // C - Accuracy (135°)
+  { id: "q16", octant: "C",  text: "遞交報告或方案前，我必須反覆核對數據與細節，確保準確無誤才放心。" },
+  { id: "q17", octant: "C",  text: "討論複雜問題時，我更信賴客觀證據與嚴密邏輯，而非單憑直覺拍板。" },
+  { id: "q18", octant: "C",  text: "我對工作品質有清晰而嚴格的標準，做事喜歡先列好有系統的步驟。" },
+  // CD - Challenge (180°)
+  { id: "q19", octant: "CD", text: "聽到一個未經充分驗證的新點子時，我會直率提出疑問，檢視當中的漏洞與風險。" },
+  { id: "q20", octant: "CD", text: "為了找出最合理的方案，我不介意在會議中提出與主流不同的觀點。" },
+  { id: "q21", octant: "CD", text: "我習慣保持冷靜客觀的獨立判斷，不會因為人情或壓力而輕易妥協標準。" },
+  // D - Results (225°)
+  { id: "q22", octant: "D",  text: "溝通時我傾向開門見山、直入核心，最看重事情能否高效達成預期成果。" },
+  { id: "q23", octant: "D",  text: "當項目停滯不前時，我會果斷接手主導權，迅速排定優先次序並拍板定案。" },
+  { id: "q24", octant: "D",  text: "面對具挑戰性的高難度目標，爭取實質突破比維持表面和氣更能推動我。" }
+];
+
+// Adaptive Continuum Tie-Breaker Pairs (used ONLY when tie or inconsistency detected)
+const CONTINUUM_PAIRS = [
+  { id: "tb1", leftOct: "C",  rightOct: "D",  leftText: "審慎分析、講求精準與嚴謹邏輯，寧可花時間核實清楚再行動", rightText: "果斷直接、重視效率與最終成果，願意先拍板推進再邊做邊調整" },
+  { id: "tb2", leftOct: "S",  rightOct: "I",  leftText: "語氣溫和、偏向默默傾聽與穩定支援，在幕後令團隊順暢運作", rightText: "外向主動、善於帶動氣氛與即時互動，享受在群體中激發靈感" },
+  { id: "tb3", leftOct: "SC", rightOct: "DI", leftText: "重視穩定節奏與可預測性，偏好在既有框架內穩步優化",       rightText: "重視迅速啟動與突破創新，遇到機會便想立即牽頭展開變革" },
+  { id: "tb4", leftOct: "CD", rightOct: "IS", leftText: "保持客觀抽離，直率質疑假設與漏洞，以理性辯證追求最佳解",   rightText: "重視團隊共識與人際和諧，願意協調各方立場以促成愉快合作" }
+];
+
+// Neutral-Language 12-Style Profiles (6 paragraphs each, strictly following Session 2 neutral rules)
+const STYLE_PROFILES = {
+  D: [
+    { tag: "核心動力", text: "你傾向以目標與實質結果作為工作重心。面對複雜或膠著的局勢時，你通常能保持清晰焦點，迅速識別最關鍵的突破口。這種果斷的態度讓你在需要快速決策的時刻展現出鮮明的行動魄力。" },
+    { tag: "溝通習慣", text: "在日常交流中，你偏好直接、精簡且直入主題的表達方式。你欣賞同事開門見山提出重點與解決方案，而冗長的鋪陳有時會令你感到耐性受考驗。因為高度專注於任務進展，你在急迫情況下有時可能被視為較為嚴肅或不夠圓融。" },
+    { tag: "處事與決策", text: "你習慣承擔主導權，樂於為具挑戰性的目標定下進取標準。當既有流程顯得繁瑣低效時，你會積極尋找捷徑或重整方法以加快節奏。這份掌控感令你擅長把想法轉化為具體成果。" },
+    { tag: "面對阻力", text: "遇上意見分歧時，你傾向正面討論問題核心，而非迴避衝突。你把辯論視為釐清事實與提升方案質素的途徑。若能同時多留一點空間讓節奏較慢的同事消化，往往能更快贏得整個團隊的支持。" },
+    { tag: "團隊協作", text: "你重視高效率與明確問責，期待拍檔同樣具備執行力與獨立解決問題的能力。在跨部門合作中，你通常是協助團隊鎖定優先次序、避免會議流於空談的關鍵推手。" },
+    { tag: "獨特貢獻", text: "你在團隊中最寶貴的價值在於推動力、清晰的方向感與迎難而上的承擔。當組織面對高壓或需要破局時，你往往能帶領大家專注於真正重要的成果。" }
+  ],
+  DI: [
+    { tag: "核心動力", text: "你結合了對結果的強烈追求與對行動的熱誠，習慣以明快節奏開拓新局面。比起重複處理例行公事，你更享受探索具前景的新點子，並迅速把概念付諸實踐。" },
+    { tag: "溝通習慣", text: "你的表達通常充滿能量、直接且具說服力，擅長向同事描繪大方向與願景。在追求速度與突破的過程中，你的急切有時可能被部分重視細節的同事視為過於跳躍或未夠周全。" },
+    { tag: "處事與決策", text: "你敢於承擔風險，面對不確定性時傾向邊做邊修正，而非等到掌握百份百資訊才起步。這份靈活與果敢讓你成為團隊中率先打破僵局的催化劑。" },
+    { tag: "面對阻力", text: "當進度受阻或遭遇到過度保守的回應時，你可能會感到煩躁，並傾向直接挑戰現狀。適度放慢半拍，傾聽對方背後的風險考量，能讓你的創新方案走得更穩健。" },
+    { tag: "團隊協作", text: "你喜歡與充滿幹勁、思維開放的夥伴並肩作戰，並樂於激發團隊的士氣與野心。在合作中，配搭擅長收尾與細節把關的同事，能讓你的開創力發揮倍增效果。" },
+    { tag: "獨特貢獻", text: "你為團隊帶來了速度、創新動能與積極進取的氣氛。無論是啟動新項目還是推動組織轉型，你的熱情與決斷力都是極具感染力的推進器。" }
+  ],
+  ID: [
+    { tag: "核心動力", text: "你充滿活力與冒險精神，喜歡把人連結起來一同實現富創意的新想法。你對單調沉悶的常規容易失去興趣，反而能在充滿變化與互動的環境中越做越起勁。" },
+    { tag: "溝通習慣", text: "你善於用生動、有感染力的語調與人交流，很快便能在新場合建立聯繫。由於你思維敏捷且熱衷表達，在緊湊會議中，你對新點子的熱情有時可能被視為打斷了原有議程或略嫌急躁。" },
+    { tag: "處事與決策", text: "你傾向憑直覺與大局觀迅速作決定，重視方案能否帶來令人興奮的進展。你喜歡保有彈性空間，同時把繁複的跟進細節交給合適的系統或拍檔協助整理。" },
+    { tag: "面對阻力", text: "面對負面批評或僵化規則時，你會積極游說他人看見可能性。雖然你一般偏好輕鬆氣氛，但在涉及你非常重視的理念時，亦會果斷堅持己見。" },
+    { tag: "團隊協作", text: "你在團隊中常扮演靈感發電機與氣氛帶動者，擅長鼓勵同事跳出框框思考。當大家士氣低落時，你的樂觀與行動力往往能迅速重燃團隊信心。" },
+    { tag: "獨特貢獻", text: "你的核心優勢在於結合了人際魅力、創意視野與開拓勇氣。你能幫助團隊打破慣性思維，讓高難度目標變得更有吸引力與推動力。" }
+  ],
+  I: [
+    { tag: "核心動力", text: "你天生重視人際連結、熱情互動與正面的團隊氛圍。在可以自由交流、互相啟發的工作環境裡，你通常表現得最投入，亦能把這份樂觀感染身邊每一位同事。" },
+    { tag: "溝通習慣", text: "你表達自然親切，喜歡透過故事、幽默感與真誠讚賞拉近距離。因為你優先考慮互動與創意流動，有時在重視嚴謹數據的同事眼中，你可能被視為偏向感性或未夠聚焦細節。" },
+    { tag: "處事與決策", text: "作決定時，你除了考慮理性因素，亦很重視方案對團隊氣氛與人際關係的影響。你樂於嘗試新方法，並傾向透過集體討論激發更豐富的選項。" },
+    { tag: "面對阻力", text: "你偏好以友善溝通與正向引導化解分歧，對冷漠或充滿敵意的環境會感到消耗。偶爾為了維持良好氣氛，你可能會推遲提出尖銳但必要的建設性回饋。" },
+    { tag: "團隊協作", text: "你非常享受合作過程，容易與不同背景的人建立互信。你是團隊中的潤滑劑與啦啦隊，擅長讓新同事快速融入並感到被重視。" },
+    { tag: "獨特貢獻", text: "你為職場帶來溫暖的凝聚力、樂觀精神與強大的溝通橋樑。在推動跨部門協作或凝聚共識時，你的熱情與親和力是不可或缺的資產。" }
+  ],
+  IS: [
+    { tag: "核心動力", text: "你結合了熱情友善與真誠包容，最重視團隊內的互信與愉快合作。相比個人英雄式的表現，你更看重大家能否齊心協力、彼此支持地完成目標。" },
+    { tag: "溝通習慣", text: "你的溝通方式溫暖、開放且具同理心，經常主動關心同事的狀態。由於你優先顧及大家的感受與關係和諧，在需要強硬拒絕或即時拍板的情況下，有時可能被視為較為猶豫或過於遷就。" },
+    { tag: "處事與決策", text: "你在作決定前習慣收集多方意見，希望盡量照顧到不同持份者的需要。你偏好透過協商達成共識，讓每位成員都感到自己的聲音受到尊重。" },
+    { tag: "面對阻力", text: "遇到衝突時，你通常傾向先安撫情緒、尋找共通點，而非正面硬碰。這份圓融有助降溫，但同時留意不要因為怕傷和氣而把重要問題擱置太久。" },
+    { tag: "團隊協作", text: "你樂於分享功勞並主動伸出援手，同事普遍覺得與你共事既安心又輕鬆。你擅長察覺團隊中的微妙氣氛，及時補位令合作更順暢。" },
+    { tag: "獨特貢獻", text: "你最珍貴的貢獻在於建立高心理安全感的協作文化。透過你的親和力與同理心，不同風格的同事更容易放下防備、攜手合作。" }
+  ],
+  SI: [
+    { tag: "核心動力", text: "你是一位親切、重視支持與人際溫度的穩健型夥伴。你真誠關心身邊同事的需要，享受在互助互信的氛圍中，踏實而有條理地推進每一項工作。" },
+    { tag: "溝通習慣", text: "你善於耐心傾聽，講話語氣委婉得體，總會留意用字以免造成誤會。因為你非常看重關係和諧與他人期待，在面對急促變動或分歧時，有時可能被視為過於隨和或不願直接表態。" },
+    { tag: "處事與決策", text: "你偏好穩定且有共識的步伐，面對突如其來的大改動時，會希望先了解背後的理由以及大家是否已準備好。一旦認同方向，你會展現出極高的忠誠度與配合度。" },
+    { tag: "面對阻力", text: "你在衝突場景下傾向擔任調停者，努力尋找令各方都能接受的折衷方案。適時把自己的真實底線與工作負荷溫和而清晰地表達出來，有助避免壓力在心底累積。" },
+    { tag: "團隊協作", text: "你樂於在幕後默默支援團隊，亦記得同事的重要細節，讓合作充滿人情味。大家通常視你為可靠、值得信賴且極具團隊精神的隊友。" },
+    { tag: "獨特貢獻", text: "你為團隊注入了穩定力量、真誠同理心與持久的凝聚力。你的耐心與包容能讓團隊在忙碌高壓的日子裡依然保持溫度與默契。" }
+  ],
+  S: [
+    { tag: "核心動力", text: "你性格平和、有耐性且高度可靠，最重視穩定的工作節奏與真誠的團隊支援。你偏好按部就班完成承諾，讓身邊同事知道交託給你的事情定能穩妥落地。" },
+    { tag: "溝通習慣", text: "你是團隊中極佳的傾聽者，語氣沉穩謙和，很少以強勢姿態壓倒他人。由於你優先考慮各方感受並希望維持平穩運作，有時在節奏極快的同事眼中，你可能被視為對改變較為審慎或決策偏慢。" },
+    { tag: "處事與決策", text: "你喜歡清晰明確的期望與合理時間表，遇到重大變革前需要時間評估影響與逐步適應。你不愛倉促行事，重視每一步都踏實可靠。" },
+    { tag: "面對阻力", text: "面對激烈爭執時，你通常選擇保持冷靜、避免正面對抗，期望以理性平和的方式化解張力。當涉及原則或超負荷要求時，練習溫和而堅定地劃出界線會讓你更從容。" },
+    { tag: "團隊協作", text: "你把團隊利益放在個人光環之前，甘於承擔支援角色並維持跨組運作的連貫性。你的穩定存在往往能安撫團隊焦慮，讓大家專注把事做好。" },
+    { tag: "獨特貢獻", text: "你的核心價值在於持久的可靠性、同理心與卓越的協作耐力。在團隊經歷波動時，你就像穩固的壓艙石，確保關鍵工作持續平穩推進。" }
+  ],
+  SC: [
+    { tag: "核心動力", text: "你結合了沉穩踏實與講求秩序的特質，偏好清晰、可預測且高質素的工作方式。你不追求浮誇表現，反而以低調務實的態度把每一項細節做到妥當。" },
+    { tag: "溝通習慣", text: "你言行審慎得體，習慣先消化資料並理清思緒才發言。因為你優先確保準確度與避免不必要衝突，有時可能被急進的同事視為過於保守或反應較慢。" },
+    { tag: "處事與決策", text: "作決定前你會細心檢視既有規範、風險與實際可行性，傾向選擇經過驗證的穩妥路徑。面對毫無預警的規則改動，你會希望先獲得充分資訊再調整步伐。" },
+    { tag: "面對阻力", text: "遇到壓力或分歧時，你傾向退後一步保持冷靜，用客觀事實而非情緒去處理問題。這份克制有助防止局勢升溫，亦讓你維持一致的專業水準。" },
+    { tag: "團隊協作", text: "你在團隊中是非常可靠的執行者與守門員，擅長維持流程穩定及確保交付無誤。同事往往安心把需要長期跟進、不容有失的任務交給你負責。" },
+    { tag: "獨特貢獻", text: "你為團隊帶來了冷靜的判斷力、穩定的品質保證與踏實的執行節奏。你的謹慎與責任感能大幅降低運作風險，令整個團隊運作更有條理。" }
+  ],
+  CS: [
+    { tag: "核心動力", text: "你重視精準度、系統化與穩健可靠的成果，傾向以冷靜客觀的態度完成高標準工作。相比倉促搶快，你更相信扎實準備與清晰流程才能帶來長遠品質。" },
+    { tag: "溝通習慣", text: "你的表達條理分明、用詞準確且語氣平和，習慣以具體資料支撐觀點。由於你優先核實細節與維持客觀中立，有時在重視即時熱情的同事眼中，你可能被視為較為內斂或不夠主動。" },
+    { tag: "處事與決策", text: "你喜歡掌握全面資訊後才下定論，重視前因後果與細節之間的邏輯一致性。給自己清晰的步驟與檢查清單，能讓你高效而安心地應對複雜項目。" },
+    { tag: "面對阻力", text: "面對充滿情緒或缺乏根據的爭論時，你傾向抽離並回到事實層面溝通。若能同時簡短肯定對方的出發點，往往能讓你的專業建議更容易被接納。" },
+    { tag: "團隊協作", text: "你享受分工明確、互相尊重專業邊界的合作模式。在小組中，你常能默默補足他人忽略的細節漏洞，令最終方案更臻完善。" },
+    { tag: "獨特貢獻", text: "你的獨特價值在於結合了嚴謹的分析能力與平穩的耐性。無論面對多繁複的數據或制度，你都能有條不紊地整理出可靠而高質素的解決方案。" }
+  ],
+  C: [
+    { tag: "核心動力", text: "你以精準、邏輯與卓越品質作為核心追求。處理任務時，你習慣深入剖析問題結構，透過嚴密推理與客觀證據找出最可靠、經得起考驗的方案。" },
+    { tag: "溝通習慣", text: "你的溝通簡潔、準確且以事實為本，不喜歡誇張或含糊其辭的說法。因為你優先關注邏輯正確性與品質標準，你在直接指出資料錯漏時，有時可能被視為較為嚴格、挑剔或有距離感。" },
+    { tag: "處事與決策", text: "你傾向獨立思考並仔細權衡各種變數與潛在風險，決不會單憑一時興起就草率拍板。你對自己與工作的專業標準極高，追求把事情一次做好。" },
+    { tag: "面對阻力", text: "遇上意見不合時，你傾向以數據、規範與客觀理據作理性辯證，避免捲入情緒化爭執。在時間緊迫時，學會在「追求完美」與「適時交付」之間取得平衡會讓工作更順暢。" },
+    { tag: "團隊協作", text: "你欣賞專業、有準備且言之有物的團隊討論。在項目中，你通常是為品質把關、建立系統化標準並確保決策有理有據的核心智囊。" },
+    { tag: "獨特貢獻", text: "你為團隊提供極具份量的客觀洞察、系統思維與高水準的精準度。有你在背後把關，團隊的方案往往更具說服力與長遠可靠性。" }
+  ],
+  CD: [
+    { tag: "核心動力", text: "你結合了嚴密分析能力與直率求真的挑戰精神，既重視邏輯精準，亦渴望達成具實質意義的高標準成果。你對低效或欠缺理據的做法特別敏銳。" },
+    { tag: "溝通習慣", text: "你說話坦率直接、直指問題核心，重視理性效率多於客套寒暄。由於你優先檢視方案漏洞與實際成效，在日常討論中，你的直接提問有時可能被部分同事視為過於尖銳或具壓迫感。" },
+    { tag: "處事與決策", text: "你習慣以批判性思維審視現狀，不輕易盲從權威或慣例。一旦經過獨立分析確認方向正確，你便會果斷推動落地，毫不拖泥帶水。" },
+    { tag: "面對阻力", text: "你並不畏懼正面辯論，反而認為嚴格的質疑能汰弱留強、逼出更佳方案。在提出尖銳意見之餘，稍為交代背後是為了幫項目成功，能有效減低對方的防禦心。" },
+    { tag: "團隊協作", text: "你尊重有能力、有準備且能承受坦誠回饋的拍檔。在複雜項目中，你擅長找出隱藏風險並果斷推動結構性改善。" },
+    { tag: "獨特貢獻", text: "你最突出的貢獻在於結合了高標準品質要求與果敢的改革魄力。你能協助團隊避免盲目樂觀，確保每一個大膽目標都建立在扎實邏輯之上。" }
+  ],
+  DC: [
+    { tag: "核心動力", text: "你兼具強烈的結果導向與嚴謹的分析眼光，既追求高效率突破，亦堅持方案必須符合高水準的專業邏輯。你對自己和周遭環境都抱有清晰而進取的期望。" },
+    { tag: "溝通習慣", text: "你的表達清晰、果斷且極具條理，習慣迅速切入重點並要求具體證據。因為你高度專注於效率與標準，有時在需要安撫情緒或慢慢建立共識的場合，你可能被視為過於強勢或缺乏耐性。" },
+    { tag: "處事與決策", text: "面對複雜挑戰時，你會先冷靜評估數據與可行性，隨即果斷拍板並強力推動執行。你重視自主權，不喜歡在方向不明或缺乏標準的狀態下原地踏步。" },
+    { tag: "面對阻力", text: "當遇上推諉或缺乏理據的反對意見時，你會直截了當地追問事實與解決方案。適度給予同事表達顧慮的緩衝時間，能讓你的高效推動獲得更長遠的團隊配合。" },
+    { tag: "團隊協作", text: "你在團隊中擅長設定高標準、拆解複雜難題並緊盯交付進度。與重視細節執行或善於溝通協調的同事合作，能把你的策略眼光轉化為強大戰力。" },
+    { tag: "獨特貢獻", text: "你為組織帶來罕見的雙重優勢：既有推動變革的決斷力，又有確保品質不失真的嚴謹把關。在關鍵硬仗中，你往往是定海神針般的核心推手。" }
+  ]
+};
+
+/* ==========================================================================
+   STATE & STORAGE ADAPTER (LocalStorage + Optional Supabase REST)
+   ========================================================================== */
+const LS_SESSIONS_KEY = "wsc_sessions_v2";
+const LS_ASSESSMENTS_KEY = "wsc_assessments_v2";
+const LS_DRAFT_KEY = "wsc_draft_v2";
+const LS_CFG_KEY = "wsc_supabase_cfg_v2";
+
+const state = {
+  shuffledQuestions: [],
+  answers: {},           // { q01: 1..5 }
+  tieBreakerItems: [],
+  tieBreakerAnswers: {}, // { tb1: -2..2 }
+  currentRecord: null,   // currently viewed assessment object
+  isAdminAuthed: false,
+  selectedAdminSession: "ALL",
+  projAnon: false,
+  sandboxScores: { DI: 2.8, I: 4.3, IS: 2.5, S: 2.6, SC: 4.1, C: 4.6, CD: 4.2, D: 4.4 }
+};
+
+function getEffectiveConfig() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LS_CFG_KEY) || "null");
+    if (saved && saved.url && saved.key) return { url: saved.url.replace(/\/$/, ""), key: saved.key };
+  } catch (e) {}
+  if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) {
+    return { url: CONFIG.SUPABASE_URL.replace(/\/$/, ""), key: CONFIG.SUPABASE_ANON_KEY };
+  }
+  return null;
+}
+
+async function sbFetch(path, options = {}) {
+  const cfg = getEffectiveConfig();
+  if (!cfg) return null;
+  const res = await fetch(`${cfg.url}/rest/v1/${path}`, {
+    ...options,
+    headers: {
+      "apikey": cfg.key,
+      "Authorization": `Bearer ${cfg.key}`,
+      "Content-Type": "application/json",
+      "Prefer": options.prefer || "return=representation",
+      ...(options.headers || {})
+    }
+  });
+  if (!res.ok) {
+    const txt = await res.text();
+    throw new Error(`Supabase HTTP ${res.status}: ${txt}`);
+  }
+  if (res.status === 204) return [];
+  return res.json();
+}
+
+const Storage = {
+  getLocalSessions() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(LS_SESSIONS_KEY) || "[]");
+      if (!arr.includes("DEMO-2026")) arr.unshift("DEMO-2026");
+      return arr;
+    } catch { return ["DEMO-2026"]; }
+  },
+  saveLocalSession(code) {
+    const arr = this.getLocalSessions();
+    if (!arr.includes(code)) {
+      arr.unshift(code);
+      localStorage.setItem(LS_SESSIONS_KEY, JSON.stringify(arr));
+    }
+  },
+  getLocalAssessments() {
+    try { return JSON.parse(localStorage.getItem(LS_ASSESSMENTS_KEY) || "[]"); }
+    catch { return []; }
+  },
+  saveLocalAssessments(list) {
+    localStorage.setItem(LS_ASSESSMENTS_KEY, JSON.stringify(list));
+  },
+  async ensureSession(code) {
+    const clean = (code || "DEMO-2026").trim().toUpperCase();
+    this.saveLocalSession(clean);
+    const cfg = getEffectiveConfig();
+    if (cfg) {
+      try {
+        await sbFetch("ws_sessions?on_conflict=code", {
+          method: "POST",
+          prefer: "resolution=ignore-duplicates,return=minimal",
+          body: JSON.stringify({ code: clean, title: clean, is_active: true })
+        });
+      } catch (e) { console.warn("Supabase session sync skipped:", e.message); }
+    }
+    return clean;
+  },
+  async saveAssessment(record) {
+    const list = this.getLocalAssessments();
+    const idx = list.findIndex(r => r.id === record.id);
+    if (idx >= 0) list[idx] = record; else list.unshift(record);
+    this.saveLocalAssessments(list);
+    this.saveLocalSession(record.sessionCode);
+
+    const cfg = getEffectiveConfig();
+    if (cfg) {
+      try {
+        await this.ensureSession(record.sessionCode);
+        await sbFetch("ws_assessments?on_conflict=id", {
+          method: "POST",
+          prefer: "resolution=merge-duplicates,return=minimal",
+          body: JSON.stringify({
+            id: record.id,
+            session_code: record.sessionCode,
+            participant_token: record.token,
+            display_name: record.name,
+            payload: record,
+            updated_at: new Date().toISOString()
+          })
+        });
+      } catch (e) {
+        console.warn("Supabase save failed, kept locally:", e.message);
+      }
+    }
+  },
+  async loadAllAssessments() {
+    const local = this.getLocalAssessments();
+    const cfg = getEffectiveConfig();
+    if (!cfg) return local;
+    try {
+      const rows = await sbFetch("ws_assessments?select=payload&order=created_at.desc");
+      const remote = rows.map(r => r.payload).filter(Boolean);
+      // Merge unique by id (remote takes precedence if newer)
+      const map = new Map();
+      local.forEach(r => map.set(r.id, r));
+      remote.forEach(r => map.set(r.id, r));
+      const merged = Array.from(map.values()).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      this.saveLocalAssessments(merged);
+      return merged;
+    } catch (e) {
+      console.warn("Supabase load failed, using local:", e.message);
+      return local;
+    }
+  },
+  async deleteSessionData(sessionCode) {
+    let list = this.getLocalAssessments();
+    list = sessionCode === "ALL" ? [] : list.filter(r => r.sessionCode !== sessionCode);
+    this.saveLocalAssessments(list);
+    const cfg = getEffectiveConfig();
+    if (cfg) {
+      try {
+        const q = sessionCode === "ALL" ? "ws_assessments?id=not.is.null" : `ws_assessments?session_code=eq.${encodeURIComponent(sessionCode)}`;
+        await sbFetch(q, { method: "DELETE", prefer: "return=minimal" });
+      } catch (e) { console.warn("Supabase delete failed:", e.message); }
+    }
+  }
+};
+
+/* ==========================================================================
+   PSYCHOMETRIC ENGINE (8 Octants + Vector Dot Placement + Priority Shading)
+   ========================================================================== */
+function degToRad(deg) { return deg * Math.PI / 180; }
+function normAngle(deg) { return ((deg % 360) + 360) % 360; }
+function angularDiff(a, b) {
+  let d = Math.abs(normAngle(a) - normAngle(b));
+  return d > 180 ? 360 - d : d;
+}
+
+function computeOctantStats(rawAnswers, tieBreakerAnswers = {}) {
+  const octMeans = {};
+  const octSDs = {};
+  const inconsistentScales = [];
+
+  OCTANTS.forEach(oct => {
+    const qs = QUESTIONS.filter(q => q.octant === oct.id);
+    const vals = qs.map(q => Number(rawAnswers[q.id] || 3));
+    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const variance = vals.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / Math.max(1, vals.length - 1);
+    const sd = Math.sqrt(variance);
+    octMeans[oct.id] = mean;
+    octSDs[oct.id] = sd;
+    // Detect inconsistent responder (extra sensitivity on D per Session 2 research)
+    const sdThreshold = oct.id === "D" ? 1.10 : 1.25;
+    if (sd >= sdThreshold) inconsistentScales.push(oct.id);
+  });
+
+  // Apply adaptive tie-breaker slider adjustments (-2 to +2)
+  const adjustedMeans = { ...octMeans };
+  CONTINUUM_PAIRS.forEach(pair => {
+    const v = Number(tieBreakerAnswers[pair.id] || 0);
+    if (v !== 0) {
+      // Negative pushes toward leftOct, positive pushes toward rightOct
+      adjustedMeans[pair.leftOct]  = Math.max(1, Math.min(5, adjustedMeans[pair.leftOct]  - v * 0.28));
+      adjustedMeans[pair.rightOct] = Math.max(1, Math.min(5, adjustedMeans[pair.rightOct] + v * 0.28));
+    }
+  });
+
+  return computeFromOctantMeans(adjustedMeans, octSDs, inconsistentScales);
+}
+
+function computeFromOctantMeans(octMeans, octSDs = {}, inconsistentScales = []) {
+  const vals = OCTANTS.map(o => octMeans[o.id]);
+  const grandMean = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const grandVar = vals.reduce((acc, v) => acc + Math.pow(v - grandMean, 2), 0) / vals.length;
+  const grandSD = Math.sqrt(grandVar);
+
+  // Within-person standardized Z-scores (eliminates acquiescence bias)
+  const zScores = {};
+  OCTANTS.forEach(o => {
+    zScores[o.id] = grandSD < 0.12 ? (octMeans[o.id] - grandMean) : (octMeans[o.id] - grandMean) / grandSD;
+  });
+
+  // 8-Vector Circumplex Summation (positive pulls toward octant, negative pushes away)
+  let vx = 0, vy = 0;
+  OCTANTS.forEach(o => {
+    const weight = octMeans[o.id] - grandMean; // centred force vector
+    vx += weight * Math.cos(degToRad(o.angle));
+    vy += weight * Math.sin(degToRad(o.angle));
+  });
+
+  // Tiny deterministic tie-break if vector is literally (0,0)
+  if (Math.hypot(vx, vy) < 1e-6) { vx = 0.001; vy = 0.001; }
+
+  const angle = normAngle(Math.atan2(vy, vx) * 180 / Math.PI);
+  // Theoretical max magnitude for 8 scales in [1,5] where opposite halves are 5 vs 1:
+  // sum of cos(0)+2*cos(45) * 2 = 2.414 * 2 ≈ 4.83. Realistically strong profiles reach ~3.8–4.6.
+  const rawMag = Math.hypot(vx, vy);
+  const radius = Math.min(0.95, Math.max(0.08, rawMag / 4.2));
+
+  // Find 12-region style
+  const region = REGIONS.find(r => angle >= r.start && angle < r.end) || REGIONS[0];
+  const distToStart = angle - region.start;
+  const distToEnd = region.end - angle;
+  const minBoundaryDist = Math.min(distToStart, distToEnd);
+  const isBorderline = minBoundaryDist <= 6.0;
+  const neighborRegion = distToStart < distToEnd
+    ? REGIONS[(REGIONS.indexOf(region) + 11) % 12]
+    : REGIONS[(REGIONS.indexOf(region) + 1) % 12];
+
+  // Inclination tier
+  let inclination = "Moderate";
+  let inclinationZh = "中等傾向（Moderate）";
+  if (radius <= 0.34) { inclination = "Slight"; inclinationZh = "溫和傾向（Slight）"; }
+  else if (radius >= 0.66) { inclination = "Strong"; inclinationZh = "強烈傾向（Strong）"; }
+
+  // 3 Core Priorities = 3 octants with smallest angular distance to dot angle
+  const sortedByAngle = [...OCTANTS].sort((a, b) => angularDiff(a.angle, angle) - angularDiff(b.angle, angle));
+  const corePriorities = sortedByAngle.slice(0, 3).map(o => o.id);
+
+  // Extra Priorities (Striped Shading): up to 2 non-core octants with high score & Z-score
+  const extraCandidates = sortedByAngle.slice(3)
+    .filter(o => zScores[o.id] >= 0.55 && octMeans[o.id] >= 3.65)
+    .sort((a, b) => zScores[b.id] - zScores[a.id])
+    .slice(0, 2);
+  const extraPriorities = extraCandidates.map(o => o.id);
+
+  // Check if top two octants are tied (for Stage 1 -> Stage 2 trigger)
+  const sortedByZ = [...OCTANTS].sort((a, b) => zScores[b.id] - zScores[a.id]);
+  const isTie = (zScores[sortedByZ[0].id] - zScores[sortedByZ[1].id]) <= 0.25;
+
+  return {
+    octMeans,
+    octSDs,
+    zScores,
+    angle: Number(angle.toFixed(1)),
+    radius: Number(radius.toFixed(3)),
+    styleCode: region.code,
+    styleLabel: region.label,
+    quad: region.quad,
+    inclination,
+    inclinationZh,
+    isBorderline,
+    neighborStyle: neighborRegion.code,
+    corePriorities,
+    extraPriorities,
+    activePriorities: [...corePriorities, ...extraPriorities],
+    isTie,
+    inconsistentScales
+  };
+}
+
+/* ==========================================================================
+   SVG GENERATORS (12-Region Dot Map, Dynamic Solid+Striped Shading Map, Team Map)
+   ========================================================================== */
+function polarToXY(cx, cy, r, angleDeg) {
+  const rad = degToRad(angleDeg);
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+}
+
+function buildSmoothClosedPath(points) {
+  const n = points.length;
+  if (n < 3) return "";
+  // Catmull-Rom to Cubic Bezier closed loop
+  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = points[(i - 1 + n) % n];
+    const p1 = points[i];
+    const p2 = points[(i + 1) % n];
+    const p3 = points[(i + 2) % n];
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d + " Z";
+}
+
+function renderDotMapSVG(result, uid = "dot") {
+  const size = 400, cx = 200, cy = 200, R = 165;
+  const dotR = 14 + result.radius * (R - 26);
+  const dotPos = polarToXY(cx, cy, dotR, result.angle);
+
+  // Highlight active 30° wedge
+  const reg = REGIONS.find(r => r.code === result.styleCode) || REGIONS[0];
+  const pStart = polarToXY(cx, cy, R, reg.start);
+  const pEnd = polarToXY(cx, cy, R, reg.end);
+  const wedgePath = `M ${cx} ${cy} L ${pStart.x.toFixed(1)} ${pStart.y.toFixed(1)} A ${R} ${R} 0 0 1 ${pEnd.x.toFixed(1)} ${pEnd.y.toFixed(1)} Z`;
+
+  // Spokes every 30°
+  let spokes = "";
+  REGIONS.forEach(r => {
+    const p = polarToXY(cx, cy, R, r.start);
+    const isAxis = r.start % 90 === 0;
+    spokes += `<line x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="${isAxis ? "#334155" : "#CBD5E1"}" stroke-width="${isAxis ? 2.5 : 1.2}"/>`;
+  });
+
+  // Outer coloured quadrant arcs
+  const arcs = [
+    { q: "D", s: 180, e: 270 },
+    { q: "I", s: 270, e: 360 },
+    { q: "S", s: 0,   e: 90 },
+    { q: "C", s: 90,  e: 180 }
+  ].map(a => {
+    const ps = polarToXY(cx, cy, R, a.s);
+    const pe = polarToXY(cx, cy, R, a.e);
+    return `<path d="M ${ps.x.toFixed(1)} ${ps.y.toFixed(1)} A ${R} ${R} 0 0 1 ${pe.x.toFixed(1)} ${pe.y.toFixed(1)}" fill="none" stroke="${QUAD_COLORS[a.q].main}" stroke-width="8"/>`;
+  }).join("");
+
+  // Inclination dashed reference rings
+  const rings = `
+    <circle cx="${cx}" cy="${cy}" r="${(R*0.36).toFixed(1)}" fill="none" stroke="#94A3B8" stroke-dasharray="4 4" stroke-width="1"/>
+    <circle cx="${cx}" cy="${cy}" r="${(R*0.68).toFixed(1)}" fill="none" stroke="#94A3B8" stroke-dasharray="4 4" stroke-width="1"/>
+  `;
+
+  // 12 Region Labels
+  const labels = REGIONS.map(r => {
+    const mid = (r.start + r.end) / 2;
+    const pos = polarToXY(cx, cy, R - 26, mid);
+    const active = r.code === result.styleCode;
+    return `<text x="${pos.x.toFixed(1)}" y="${pos.y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${active ? 17 : 14}" font-weight="${active ? 900 : 700}" fill="${QUAD_COLORS[r.quad].dark}">${r.code}</text>`;
+  }).join("");
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="12區圓點定位圖：${result.styleCode}型">
+    <rect width="${size}" height="${size}" fill="#FFFFFF" rx="12"/>
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="#F8FAFC"/>
+    <path d="${wedgePath}" fill="${QUAD_COLORS[reg.quad].main}" fill-opacity="0.22"/>
+    ${rings}
+    ${spokes}
+    ${arcs}
+    <circle cx="${cx}" cy="${cy}" r="11" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>
+    ${labels}
+    <circle cx="${dotPos.x.toFixed(1)}" cy="${dotPos.y.toFixed(1)}" r="12" fill="#0F172A" stroke="#FFFFFF" stroke-width="3.5"/>
+  </svg>`;
+}
+
+function renderShadingMapSVG(result, uid = "shd") {
+  const size = 460, cx = 230, cy = 230, R = 152;
+  const clipId = `clipCircle_${uid}`;
+  const clipSolidId = `clipSolid_${uid}`;
+  const clipTotalId = `clipTotal_${uid}`;
+
+  // Build 16-point smooth polar curves around 0°..360° (every 22.5°)
+  // Octants are at 0, 45, 90, 135, 180, 225, 270, 315
+  const solidPts = [];
+  const totalPts = [];
+  const step = 22.5;
+  for (let deg = 0; deg < 360; deg += step) {
+    // Check nearest octants
+    const nearestOct = OCTANTS.reduce((best, o) => angularDiff(o.angle, deg) < angularDiff(best.angle, deg) ? o : best, OCTANTS[0]);
+    const diffNearest = angularDiff(nearestOct.angle, deg);
+
+    const isCoreDirect = result.corePriorities.includes(nearestOct.id) && diffNearest < 24;
+    const isExtraDirect = result.extraPriorities.includes(nearestOct.id) && diffNearest < 24;
+
+    // For intermediate 22.5° midpoints, inspect both adjacent octants
+    const adj1 = OCTANTS.find(o => Math.abs(angularDiff(o.angle, deg - 22.5)) < 1);
+    const adj2 = OCTANTS.find(o => Math.abs(angularDiff(o.angle, deg + 22.5)) < 1);
+    const isMid = diffNearest > 10;
+
+    // Solid radius profile (organic smooth lobe covering the 3 core octants out to rim R+12)
+    let rSolid = R * 0.22;
+    if (!isMid) {
+      if (isCoreDirect) {
+        rSolid = R + 16; // overflows clip circle cleanly to touch rim
+      } else {
+        // Check if adjacent to a core priority
+        const dCore = Math.min(...result.corePriorities.map(id => {
+          const o = OCTANTS.find(x => x.id === id);
+          return angularDiff(o.angle, deg);
+        }));
+        if (dCore <= 46) rSolid = R * 0.56;
+        else if (dCore <= 92) rSolid = R * 0.24;
+        else rSolid = R * 0.14;
+      }
+    } else {
+      const c1 = adj1 && result.corePriorities.includes(adj1.id);
+      const c2 = adj2 && result.corePriorities.includes(adj2.id);
+      if (c1 && c2) rSolid = R + 12;
+      else if (c1 || c2) rSolid = R * 0.88;
+      else {
+        const dCore = Math.min(...result.corePriorities.map(id => angularDiff(OCTANTS.find(x => x.id === id).angle, deg)));
+        rSolid = dCore < 70 ? R * 0.34 : R * 0.16;
+      }
+    }
+
+    // Total radius profile (extends crisp lobes out to rim for extra priorities)
+    let rTotal = rSolid;
+    if (!isMid) {
+      if (isExtraDirect) rTotal = R + 18;
+    } else {
+      const a1 = adj1 && result.activePriorities.includes(adj1.id);
+      const a2 = adj2 && result.activePriorities.includes(adj2.id);
+      if (a1 && a2) rTotal = Math.max(rTotal, R * 0.96);
+      else if ((adj1 && result.extraPriorities.includes(adj1.id)) || (adj2 && result.extraPriorities.includes(adj2.id))) {
+        rTotal = Math.max(rTotal, R * 0.62);
+      }
+    }
+
+    solidPts.push(polarToXY(cx, cy, rSolid, deg));
+    totalPts.push(polarToXY(cx, cy, rTotal, deg));
+  }
+
+  const solidPath = buildSmoothClosedPath(solidPts);
+  const totalPath = buildSmoothClosedPath(totalPts);
+
+  // Vertical stripe patterns for each quadrant (high contrast)
+  const patterns = ["D", "I", "S", "C"].map(q => `
+    <pattern id="pat_${q}_${uid}" width="9" height="9" patternUnits="userSpaceOnUse">
+      <rect width="9" height="9" fill="#FFFFFF"/>
+      <rect x="0" y="0" width="4.5" height="9" fill="${QUAD_COLORS[q].main}" fill-opacity="0.72"/>
+    </pattern>
+  `).join("");
+
+  // 4 Quadrant rectangles
+  const quadRects = (fillFn) => `
+    <rect x="${cx - R}" y="${cy - R}" width="${R}" height="${R}" fill="${fillFn("D")}"/>
+    <rect x="${cx}"     y="${cy - R}" width="${R}" height="${R}" fill="${fillFn("I")}"/>
+    <rect x="${cx}"     y="${cy}"     width="${R}" height="${R}" fill="${fillFn("S")}"/>
+    <rect x="${cx - R}" y="${cy}"     width="${R}" height="${R}" fill="${fillFn("C")}"/>
+  `;
+
+  // Perimeter Priority Labels (8 items)
+  const prioLabels = OCTANTS.map(o => {
+    const active = result.activePriorities.includes(o.id);
+    const isExtra = result.extraPriorities.includes(o.id);
+    const labelR = R + 34;
+    const pos = polarToXY(cx, cy, labelR, o.angle);
+    // Slightly adjust left/right horizontal alignment for readability
+    let anchor = "middle";
+    if (o.angle === 0) anchor = "start";
+    else if (o.angle === 180) anchor = "end";
+    const xAdj = o.angle === 0 ? pos.x - 14 : (o.angle === 180 ? pos.x + 14 : pos.x);
+    const fill = active ? "#0F172A" : "#94A3B8";
+    const weight = active ? "900" : "600";
+    const badgeMark = isExtra ? " ★" : "";
+    return `
+      <g>
+        <text x="${xAdj.toFixed(1)}" y="${(pos.y - 6).toFixed(1)}" text-anchor="${anchor}" dominant-baseline="central" font-size="11.5" font-weight="${weight}" fill="${fill}" letter-spacing="0.4">${o.priorityEn}${badgeMark}</text>
+        <text x="${xAdj.toFixed(1)}" y="${(pos.y + 9).toFixed(1)}" text-anchor="${anchor}" dominant-baseline="central" font-size="11.5" font-weight="${weight}" fill="${fill}">${o.priorityZh}</text>
+      </g>
+    `;
+  }).join("");
+
+  // Dot marker on shading map as subtle reference
+  const dotR = 14 + result.radius * (R - 24);
+  const dotPos = polarToXY(cx, cy, dotR, result.angle);
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="8大優先事項陰影圖">
+    <defs>
+      ${patterns}
+      <clipPath id="${clipId}"><circle cx="${cx}" cy="${cy}" r="${R}"/></clipPath>
+      <clipPath id="${clipSolidId}"><path d="${solidPath}"/></clipPath>
+      <clipPath id="${clipTotalId}"><path d="${totalPath}"/></clipPath>
+    </defs>
+    <rect width="${size}" height="${size}" fill="#FFFFFF" rx="12"/>
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="#FFFFFF"/>
+
+    <!-- Layer 1: Striped shading for Core + Extra -->
+    <g clip-path="url(#${clipId})">
+      <g clip-path="url(#${clipTotalId})">
+        ${quadRects(q => `url(#pat_${q}_${uid})`)}
+      </g>
+      <!-- Layer 2: Solid shading for Core 3 -->
+      <g clip-path="url(#${clipSolidId})">
+        ${quadRects(q => QUAD_COLORS[q].main)}
+      </g>
+      <!-- Subtle translucent wash so text pops -->
+      <circle cx="${cx}" cy="${cy}" r="${R}" fill="#FFFFFF" fill-opacity="0.16"/>
+    </g>
+
+    <!-- Crosshairs & Rim -->
+    <line x1="${cx - R}" y1="${cy}" x2="${cx + R}" y2="${cy}" stroke="#0F172A" stroke-width="2"/>
+    <line x1="${cx}" y1="${cy - R}" x2="${cx}" y2="${cy + R}" stroke="#0F172A" stroke-width="2"/>
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#0F172A" stroke-width="2.5"/>
+
+    <!-- 4 Quadrant Big Letters with white halo for WCAG contrast -->
+    <g font-weight="900" text-anchor="middle" dominant-baseline="central" stroke="#FFFFFF" stroke-width="5" paint-order="stroke">
+      <text x="${cx - 66}" y="${cy - 58}" font-size="38" fill="#0F172A">D</text>
+      <text x="${cx - 66}" y="${cy - 30}" font-size="10.5" fill="#0F172A" stroke-width="3">DOMINANCE</text>
+      <text x="${cx + 66}" y="${cy - 58}" font-size="38" fill="#0F172A">I</text>
+      <text x="${cx + 66}" y="${cy - 30}" font-size="10.5" fill="#0F172A" stroke-width="3">INFLUENCE</text>
+      <text x="${cx + 66}" y="${cy + 50}" font-size="38" fill="#0F172A">S</text>
+      <text x="${cx + 66}" y="${cy + 78}" font-size="10.5" fill="#0F172A" stroke-width="3">STEADINESS</text>
+      <text x="${cx - 66}" y="${cy + 50}" font-size="38" fill="#0F172A">C</text>
+      <text x="${cx - 66}" y="${cy + 78}" font-size="10.5" fill="#0F172A" stroke-width="3">CONSCIENTIOUSNESS</text>
+    </g>
+
+    <!-- Dot reference -->
+    <circle cx="${dotPos.x.toFixed(1)}" cy="${dotPos.y.toFixed(1)}" r="8" fill="#0F172A" stroke="#FFFFFF" stroke-width="2.5"/>
+
+    <!-- 8 Priority Perimeter Labels -->
+    ${prioLabels}
+  </svg>`;
+}
+
+function renderTeamMapSVG(records, anonymous = false) {
+  const size = 460, cx = 230, cy = 230, R = 182;
+
+  let spokes = "";
+  REGIONS.forEach(r => {
+    const p = polarToXY(cx, cy, R, r.start);
+    const isAxis = r.start % 90 === 0;
+    spokes += `<line x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="${isAxis ? "#334155" : "#CBD5E1"}" stroke-width="${isAxis ? 2.5 : 1.2}"/>`;
+  });
+
+  const arcs = [
+    { q: "D", s: 180, e: 270 }, { q: "I", s: 270, e: 360 },
+    { q: "S", s: 0,   e: 90 },  { q: "C", s: 90,  e: 180 }
+  ].map(a => {
+    const ps = polarToXY(cx, cy, R, a.s);
+    const pe = polarToXY(cx, cy, R, a.e);
+    return `<path d="M ${ps.x.toFixed(1)} ${ps.y.toFixed(1)} A ${R} ${R} 0 0 1 ${pe.x.toFixed(1)} ${pe.y.toFixed(1)}" fill="none" stroke="${QUAD_COLORS[a.q].main}" stroke-width="9"/>`;
+  }).join("");
+
+  const regLabels = REGIONS.map(r => {
+    const pos = polarToXY(cx, cy, R - 20, (r.start + r.end) / 2);
+    return `<text x="${pos.x.toFixed(1)}" y="${pos.y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="800" fill="${QUAD_COLORS[r.quad].dark}" opacity="0.7">${r.code}</text>`;
+  }).join("");
+
+  // Plot each participant with minor anti-overlap jitter if close
+  const placed = [];
+  const dots = records.map((rec, idx) => {
+    const res = rec.result;
+    let rDist = 18 + res.radius * (R - 44);
+    let ang = res.angle;
+    let pos = polarToXY(cx, cy, rDist, ang);
+    for (const prev of placed) {
+      if (Math.hypot(pos.x - prev.x, pos.y - prev.y) < 22) {
+        ang += (idx % 2 === 0 ? 7 : -7);
+        rDist = Math.max(22, Math.min(R - 36, rDist + (idx % 2 === 0 ? 10 : -10)));
+        pos = polarToXY(cx, cy, rDist, ang);
+      }
+    }
+    placed.push(pos);
+    const shortName = anonymous ? `P${idx + 1}` : (rec.name || `P${idx + 1}`).slice(0, 7);
+    const col = QUAD_COLORS[res.quad].main;
+    return `
+      <g>
+        <circle cx="${pos.x.toFixed(1)}" cy="${pos.y.toFixed(1)}" r="10" fill="${col}" stroke="#FFFFFF" stroke-width="2.5"/>
+        <text x="${pos.x.toFixed(1)}" y="${(pos.y + 19).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0F172A" stroke="#FFFFFF" stroke-width="3.5" paint-order="stroke">${escapeHtml(shortName)}</text>
+      </g>
+    `;
+  }).join("");
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="團隊圓點總分佈圖">
+    <rect width="${size}" height="${size}" fill="#FFFFFF" rx="12"/>
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="#F8FAFC"/>
+    <circle cx="${cx}" cy="${cy}" r="${(R*0.36).toFixed(1)}" fill="none" stroke="#CBD5E1" stroke-dasharray="4 4"/>
+    <circle cx="${cx}" cy="${cy}" r="${(R*0.68).toFixed(1)}" fill="none" stroke="#CBD5E1" stroke-dasharray="4 4"/>
+    ${spokes}
+    ${arcs}
+    <circle cx="${cx}" cy="${cy}" r="10" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>
+    ${regLabels}
+    ${dots}
+  </svg>`;
+}
+
+function renderMiniInclinationSVG(tier, isActive) {
+  const cx = 42, cy = 42, R = 34;
+  const dist = tier === "Slight" ? 9 : (tier === "Moderate" ? 19 : 28);
+  const pos = polarToXY(cx, cy, dist, 45);
+  return `<svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="#fff" stroke="${isActive ? "#1D4ED8" : "#94A3B8"}" stroke-width="3"/>
+    <line x1="8" y1="${cy}" x2="76" y2="${cy}" stroke="#CBD5E1" stroke-width="1.2"/>
+    <line x1="${cx}" y1="8" x2="${cx}" y2="76" stroke="#CBD5E1" stroke-width="1.2"/>
+    <circle cx="${cx}" cy="${cy}" r="4" fill="#fff" stroke="#94A3B8" stroke-width="1.2"/>
+    <circle cx="${pos.x.toFixed(1)}" cy="${pos.y.toFixed(1)}" r="5.5" fill="#0F172A"/>
+  </svg>`;
+}
+
+/* ==========================================================================
+   PNG DOWNLOAD HELPER
+   ========================================================================== */
+function downloadSvgAsPng(svgHtml, filename, titleText = "") {
+  const canvas = document.createElement("canvas");
+  const size = 1200;
+  const topPad = titleText ? 90 : 20;
+  canvas.width = size;
+  canvas.height = size + topPad;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (titleText) {
+    ctx.fillStyle = "#0F172A";
+    ctx.font = "bold 36px -apple-system, BlinkMacSystemFont, 'PingFang HK', 'Noto Sans TC', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(titleText, size / 2, 56);
+  }
+
+  const blob = new Blob([svgHtml], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    ctx.drawImage(img, 40, topPad, size - 80, size - 80);
+    URL.revokeObjectURL(url);
+    const link = document.createElement("a");
+    link.download = filename;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+    showToast("已下載高清 PNG 圖片");
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    showToast("圖片匯出失敗，請改用列印 PDF");
+  };
+  img.src = url;
+}
+
+/* ==========================================================================
+   UTILITIES & UI HELPERS
+   ========================================================================== */
+function escapeHtml(str) {
+  return String(str || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+}
+
+function uuidv4() {
+  if (crypto && crypto.randomUUID) return crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function showView(viewId) {
+  ["viewIntro", "viewQuiz", "viewTieBreaker", "viewReport", "viewAdmin"].forEach(id => {
+    document.getElementById(id).classList.toggle("hidden", id !== viewId);
+  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function updateCloudBadge() {
+  const badge = document.getElementById("cloudStatusBadge");
+  const cfg = getEffectiveConfig();
+  if (cfg) {
+    badge.textContent = "雲端同步 (Supabase)";
+    badge.className = "badge badge-D";
+  } else {
+    badge.textContent = "本機模式";
+    badge.className = "badge badge-neutral";
+  }
+}
+
+/* ==========================================================================
+   QUIZ FLOW (STAGE 1: 24 ITEMS -> STAGE 2: ADAPTIVE TIE-BREAKER)
+   ========================================================================== */
+function startNewQuiz(fromDraft = false) {
+  const name = document.getElementById("inputName").value.trim();
+  const sessionCode = (document.getElementById("inputSessionCode").value.trim() || "DEMO-2026").toUpperCase();
+  const consent = document.getElementById("chkConsent").checked;
+
+  if (!fromDraft) {
+    if (!name) { showToast("請先輸入你的稱呼或花名"); document.getElementById("inputName").focus(); return; }
+    if (!consent) { showToast("請先勾選私隱及用途同意聲明"); document.getElementById("chkConsent").focus(); return; }
+    // Shuffle 24 questions cleanly
+    state.shuffledQuestions = [...QUESTIONS].sort(() => Math.random() - 0.5);
+    state.answers = {};
+    state.tieBreakerAnswers = {};
+    saveDraft(name, sessionCode);
+  } else {
+    const draft = JSON.parse(localStorage.getItem(LS_DRAFT_KEY) || "null");
+    if (!draft) return;
+    document.getElementById("inputName").value = draft.name;
+    document.getElementById("inputSessionCode").value = draft.sessionCode;
+    document.getElementById("chkConsent").checked = true;
+    state.shuffledQuestions = draft.order.map(id => QUESTIONS.find(q => q.id === id)).filter(Boolean);
+    state.answers = draft.answers || {};
+  }
+
+  document.getElementById("quizSessionPill").textContent = `場次：${document.getElementById("inputSessionCode").value.trim().toUpperCase() || "DEMO-2026"}`;
+  renderQuestions();
+  showView("viewQuiz");
+}
+
+function saveDraft(name, sessionCode) {
+  localStorage.setItem(LS_DRAFT_KEY, JSON.stringify({
+    name: name || document.getElementById("inputName").value.trim(),
+    sessionCode: (sessionCode || document.getElementById("inputSessionCode").value.trim() || "DEMO-2026").toUpperCase(),
+    order: state.shuffledQuestions.map(q => q.id),
+    answers: state.answers
+  }));
+}
+
+function renderQuestions() {
+  const container = document.getElementById("questionsContainer");
+  const labels = ["非常不同意", "不同意", "普通/中立", "同意", "非常同意"];
+  container.innerHTML = state.shuffledQuestions.map((q, i) => {
+    const val = state.answers[q.id];
+    const btns = [1, 2, 3, 4, 5].map(n => `
+      <button type="button" class="likert-btn ${val === n ? "selected" : ""}" data-qid="${q.id}" data-val="${n}" aria-pressed="${val === n}">
+        <span class="likert-num">${n}</span>
+        <span class="likert-lbl">${labels[n - 1]}</span>
+      </button>
+    `).join("");
+    return `
+      <div class="q-card ${val ? "answered" : ""}" id="qcard_${q.id}">
+        <p class="q-text"><span class="q-num">${i + 1}.</span>${escapeHtml(q.text)}</p>
+        <div class="likert-row" role="group" aria-label="第${i + 1}題評分">${btns}</div>
+      </div>
+    `;
+  }).join("");
+
+  container.querySelectorAll(".likert-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const qid = btn.dataset.qid;
+      const val = Number(btn.dataset.val);
+      state.answers[qid] = val;
+      const card = document.getElementById(`qcard_${qid}`);
+      card.classList.add("answered");
+      card.classList.remove("unanswered-error");
+      card.querySelectorAll(".likert-btn").forEach(b => {
+        const sel = Number(b.dataset.val) === val;
+        b.classList.toggle("selected", sel);
+        b.setAttribute("aria-pressed", sel);
+      });
+      updateQuizProgress();
+      saveDraft();
+    });
+  });
+  updateQuizProgress();
+}
+
+function updateQuizProgress() {
+  const count = Object.keys(state.answers).length;
+  document.getElementById("quizProgressText").textContent = `已完成 ${count} / ${QUESTIONS.length} 題`;
+  document.getElementById("quizProgressFill").style.width = `${(count / QUESTIONS.length) * 100}%`;
+  document.getElementById("quizProgressBar").setAttribute("aria-valuenow", count);
+  document.getElementById("quizErrorMsg").textContent = "";
+}
+
+function handleSubmitStage1() {
+  const missing = state.shuffledQuestions.filter(q => !state.answers[q.id]);
+  if (missing.length > 0) {
+    document.getElementById("quizErrorMsg").textContent = `尚有 ${missing.length} 題未作答`;
+    missing.forEach(q => document.getElementById(`qcard_${q.id}`).classList.add("unanswered-error"));
+    document.getElementById(`qcard_${missing[0].id}`).scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+
+  const prelim = computeOctantStats(state.answers, {});
+  const needsTieBreaker = prelim.isTie || prelim.inconsistentScales.length > 0;
+
+  if (needsTieBreaker) {
+    // Select relevant continuum pairs (3 to 4)
+    state.tieBreakerItems = CONTINUUM_PAIRS;
+    state.tieBreakerAnswers = {};
+    const reasonParts = [];
+    if (prelim.isTie) reasonParts.push("你在相鄰風格上的傾向非常接近");
+    if (prelim.inconsistentScales.length > 0) reasonParts.push("你在個別維度展現了多樣化的情境彈性");
+    document.getElementById("tieBreakerReason").innerHTML =
+      `系統偵測到${reasonParts.join("，同時")}。這完全正常！請比較以下 4 組左右行為描述，將滑桿拉向<strong>最貼近你自然反應</strong>的一端，協助演算法鎖定精準落點。`;
+    renderTieBreaker();
+    showView("viewTieBreaker");
+  } else {
+    finalizeAssessment(false);
+  }
+}
+
+function renderTieBreaker() {
+  const box = document.getElementById("continuumContainer");
+  box.innerHTML = state.tieBreakerItems.map((item, idx) => {
+    state.tieBreakerAnswers[item.id] = 0;
+    return `
+      <div class="continuum-card">
+        <div style="font-size:0.82rem; font-weight:800; color:#92400E; margin-bottom:8px;">校準題 ${idx + 1} / ${state.tieBreakerItems.length}</div>
+        <div class="continuum-poles">
+          <div class="pole-box">◀ <strong>偏向左側：</strong>${escapeHtml(item.leftText)}</div>
+          <div class="pole-box right"><strong>偏向右側：</strong>${escapeHtml(item.rightText)} ▶</div>
+        </div>
+        <div class="slider-wrap">
+          <input type="range" min="-2" max="2" step="1" value="0" data-tbid="${item.id}" aria-label="校準題 ${idx + 1}">
+          <div class="slider-ticks">
+            <span>很像左側</span><span>較像左側</span><span>兩邊各半</span><span>較像右側</span><span>很像右側</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  box.querySelectorAll("input[type='range']").forEach(inp => {
+    inp.addEventListener("input", () => {
+      state.tieBreakerAnswers[inp.dataset.tbid] = Number(inp.value);
+    });
+  });
+}
+
+async function finalizeAssessment(triggeredTieBreaker) {
+  const name = document.getElementById("inputName").value.trim() || "匿名參加者";
+  const sessionCode = (document.getElementById("inputSessionCode").value.trim() || "DEMO-2026").toUpperCase();
+  const result = computeOctantStats(state.answers, triggeredTieBreaker ? state.tieBreakerAnswers : {});
+
+  const record = {
+    id: uuidv4(),
+    token: uuidv4(),
+    sessionCode,
+    name,
+    createdAt: new Date().toISOString(),
+    rawAnswers: { ...state.answers },
+    tieBreakerAnswers: triggeredTieBreaker ? { ...state.tieBreakerAnswers } : {},
+    triggeredTieBreaker,
+    result,
+    notes: {
+      marks: {},      // { paraIndex: 'yes'|'no'|'unsure' }
+      underlines: [], // [{ paraIdx, sentIdx, text }]
+      examples: {}    // { key: "..." }
+    }
+  };
+
+  localStorage.removeItem(LS_DRAFT_KEY);
+  await Storage.saveAssessment(record);
+  openReport(record);
+  showToast("報告已生成並儲存！");
+}
+
+/* ==========================================================================
+   PERSONAL REPORT RENDERER
+   ========================================================================== */
+function openReport(record) {
+  state.currentRecord = record;
+  const r = record.result;
+  const qCol = QUAD_COLORS[r.quad];
+
+  // Header
+  document.getElementById("reportHeaderBadges").innerHTML = `
+    <span class="badge badge-${r.quad}">你的風格：${r.styleCode} 型</span>
+    <span class="badge badge-info">${r.inclinationZh}</span>
+    <span class="badge badge-neutral">場次：${escapeHtml(record.sessionCode)}</span>
+    ${record.triggeredTieBreaker ? `<span class="badge badge-warn">已通過自適應校準</span>` : ""}
+  `;
+  document.getElementById("reportMainTitle").textContent = `${record.name} 的職場風格報告（${r.styleCode} 型）`;
+  document.getElementById("reportMetaLine").textContent =
+    `${r.styleLabel} · 評估日期：${new Date(record.createdAt).toLocaleString("zh-HK")} · 有效優先事項：${r.activePriorities.length} 項`;
+
+  // Maps Tab
+  document.getElementById("dotMapCaption").textContent =
+    `你的圓點位於 ${r.styleCode} 區（角度 ${r.angle}°），傾向強度為 ${r.inclinationZh}。`;
+  document.getElementById("dotMapSvgHolder").innerHTML = renderDotMapSVG(r, "repDot");
+  document.getElementById("shadingMapSvgHolder").innerHTML = renderShadingMapSVG(r, "repShd");
+
+  const bNotice = document.getElementById("borderlineNotice");
+  if (r.isBorderline) {
+    bNotice.classList.remove("hidden");
+    bNotice.innerHTML = `<strong>貼近邊界提示（Borderline）：</strong>你的圓點非常靠近 <strong>${r.neighborStyle}</strong> 區分界線，代表你在日常工作中亦會自然展現出相當多 ${r.neighborStyle} 風格的行為特質。`;
+  } else {
+    bNotice.classList.add("hidden");
+  }
+
+  // Inclination 3-circle cards
+  const incMeta = [
+    { key: "Slight",   zh: "溫和傾向（Slight）",   hint: "靠近圓心：行為彈性高，容易按情境切換不同風格" },
+    { key: "Moderate", zh: "中等傾向（Moderate）", hint: "居中位置：對所屬風格大部分描述都有明顯共鳴" },
+    { key: "Strong",   zh: "強烈傾向（Strong）",   hint: "靠近邊緣：該風格是極自然的舒適圈，表現鮮明" }
+  ];
+  const currentInc = incMeta.find(x => x.key === r.inclination);
+  document.getElementById("inclinationExplain").innerHTML =
+    `你的圓點屬於 <strong>${currentInc.zh}</strong>——${currentInc.hint}。記住：靠近圓心不代表「沒有個性」，靠近邊緣亦不代表「過於極端」，所有距離均無優劣之分。`;
+  document.getElementById("inclinationCards").innerHTML = incMeta.map(m => `
+    <div class="inc-card ${m.key === r.inclination ? "active" : ""}">
+      ${renderMiniInclinationSVG(m.key, m.key === r.inclination)}
+      <strong>${m.zh}</strong>
+      <span>${m.hint}</span>
+    </div>
+  `).join("");
+
+  // Priorities Breakdown
+  document.getElementById("prioritiesBreakdown").innerHTML = r.activePriorities.map(pid => {
+    const oct = OCTANTS.find(o => o.id === pid);
+    const isExtra = r.extraPriorities.includes(pid);
+    return `
+      <div class="para-item" style="margin:0; border-left:5px solid ${QUAD_COLORS[oct.quad].main};">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+          <strong>${oct.priorityZh}（${oct.priorityEn}）</strong>
+          <span class="badge ${isExtra ? "badge-warn" : "badge-" + oct.quad}">${isExtra ? "★ 額外延伸項（直紋）" : "核心項（實色）"}</span>
+        </div>
+        <p style="margin:0; font-size:0.88rem; color:var(--text-secondary);">${oct.desc}</p>
+      </div>
+    `;
+  }).join("");
+
+  // Profile Paragraphs (Tab 3)
+  document.getElementById("profileStyleHeading").textContent = `你的 ${r.styleCode} 風格故事（閱讀與個人化標記）`;
+  renderProfileParagraphs(record);
+  renderSharingTab(record);
+
+  // Switch to Tab 2 (Maps) directly so user sees the visual payoff first, or Tab 1? Let's show Tab 2 first!
+  switchReportTab("tabMaps");
+  showView("viewReport");
+}
+
+function splitSentencesZh(text) {
+  return text.split(/(?<=[。！？])/).map(s => s.trim()).filter(Boolean);
+}
+
+function renderProfileParagraphs(record) {
+  const paras = STYLE_PROFILES[record.result.styleCode] || STYLE_PROFILES.C;
+  const marks = record.notes.marks || {};
+  const underlines = record.notes.underlines || [];
+
+  const holder = document.getElementById("profileParagraphs");
+  holder.innerHTML = paras.map((p, pIdx) => {
+    const m = marks[pIdx] || "";
+    const mLabel = m === "yes" ? "✓ 似我" : (m === "no" ? "✗ 唔似" : (m === "unsure" ? "? 唔確定" : ""));
+    const sents = splitSentencesZh(p.text).map((s, sIdx) => {
+      const isUL = underlines.some(u => u.paraIdx === pIdx && u.sentIdx === sIdx);
+      return `<span class="sent-span ${isUL ? "underlined" : ""}" data-pidx="${pIdx}" data-sidx="${sIdx}" role="button" tabindex="0">${escapeHtml(s)}</span>`;
+    }).join("");
+
+    return `
+      <div class="para-item">
+        <div class="para-header">
+          <span class="para-tag">${p.tag}</span>
+          ${mLabel ? `<span class="print-mark-badge">${mLabel}</span>` : ""}
+          <div class="mark-group no-print" role="group" aria-label="段落標記">
+            <button type="button" class="mark-btn ${m === "yes" ? "active-yes" : ""}" data-pidx="${pIdx}" data-mark="yes">✓ 似我</button>
+            <button type="button" class="mark-btn ${m === "unsure" ? "active-unsure" : ""}" data-pidx="${pIdx}" data-mark="unsure">? 唔確定</button>
+            <button type="button" class="mark-btn ${m === "no" ? "active-no" : ""}" data-pidx="${pIdx}" data-mark="no">✗ 唔似</button>
+          </div>
+        </div>
+        <p style="margin:0; font-size:0.98rem;">${sents}</p>
+      </div>
+    `;
+  }).join("");
+
+  document.getElementById("underlineCounter").textContent = `已劃底線：${underlines.length} / 3 句`;
+
+  // Bind mark buttons
+  holder.querySelectorAll(".mark-btn").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const pIdx = Number(btn.dataset.pidx);
+      const mk = btn.dataset.mark;
+      record.notes.marks[pIdx] = record.notes.marks[pIdx] === mk ? "" : mk;
+      await Storage.saveAssessment(record);
+      renderProfileParagraphs(record);
+    });
+  });
+
+  // Bind sentence underline clicks
+  const toggleUnderline = async (el) => {
+    const pIdx = Number(el.dataset.pidx);
+    const sIdx = Number(el.dataset.sidx);
+    const text = el.textContent;
+    const existsIdx = record.notes.underlines.findIndex(u => u.paraIdx === pIdx && u.sentIdx === sIdx);
+    if (existsIdx >= 0) {
+      record.notes.underlines.splice(existsIdx, 1);
+    } else {
+      if (record.notes.underlines.length >= 3) {
+        showToast("最多可選 3 句劃底線（可先點擊已選句子取消）");
+        return;
+      }
+      record.notes.underlines.push({ paraIdx: pIdx, sentIdx: sIdx, text });
+    }
+    await Storage.saveAssessment(record);
+    renderProfileParagraphs(record);
+    renderSharingTab(record);
+  };
+
+  holder.querySelectorAll(".sent-span").forEach(sp => {
+    sp.addEventListener("click", () => toggleUnderline(sp));
+    sp.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleUnderline(sp); } });
+  });
+}
+
+function renderSharingTab(record) {
+  const r = record.result;
+  const prioText = r.activePriorities.map(id => OCTANTS.find(o => o.id === id).priorityZh).join("、");
+  document.getElementById("sharingSummaryBox").innerHTML = `
+    <div style="font-size:0.94rem;">
+      <strong>1. 我的風格：</strong>${r.styleCode} 型（${r.inclinationZh}）<br>
+      <strong>2. 我的優先事項：</strong>${prioText}
+    </div>
+  `;
+
+  const ul = record.notes.underlines || [];
+  const box = document.getElementById("sharingExamplesList");
+  if (ul.length === 0) {
+    box.innerHTML = `<div class="para-item" style="text-align:center; color:var(--text-muted);">你尚未於「3. 深度解讀與劃線」分頁點選句子。請先回去點擊 1 至 3 句最貼切你的描述！</div>`;
+    return;
+  }
+
+  box.innerHTML = ul.map((item, idx) => {
+    const key = `${item.paraIdx}_${item.sentIdx}`;
+    const val = (record.notes.examples || {})[key] || "";
+    return `
+      <div class="para-item">
+        <div style="font-size:0.82rem; font-weight:800; color:var(--primary); margin-bottom:4px;">劃底線金句 #${idx + 1}</div>
+        <blockquote style="margin:0 0 10px; padding:8px 12px; background:#FEF9C3; border-left:4px solid #CA8A04; border-radius:4px; font-weight:600;">「${escapeHtml(item.text)}」</blockquote>
+        <div class="field">
+          <label for="ex_${key}">我的真實工作 / 日常例子：</label>
+          <textarea id="ex_${key}" data-exkey="${key}" placeholder="例如：上次開會趕死線時，我第一時間……">${escapeHtml(val)}</textarea>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  box.querySelectorAll("textarea").forEach(ta => {
+    ta.addEventListener("input", () => {
+      if (!record.notes.examples) record.notes.examples = {};
+      record.notes.examples[ta.dataset.exkey] = ta.value;
+    });
+    ta.addEventListener("blur", () => Storage.saveAssessment(record));
+  });
+}
+
+function switchReportTab(tabId) {
+  ["tabPrinciples", "tabMaps", "tabProfile", "tabSharing"].forEach(id => {
+    document.getElementById(id).classList.toggle("hidden", id !== tabId);
+  });
+  document.querySelectorAll("#viewReport .tab-btn").forEach(btn => {
+    const active = btn.dataset.tab === tabId;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", active);
+  });
+}
+
+/* ==========================================================================
+   SHARE LINK (URL HASH ENCODING) & JSON EXPORT
+   ========================================================================== */
+function encodeShareHash(record) {
+  const compact = {
+    n: record.name,
+    s: record.sessionCode,
+    t: record.createdAt,
+    a: record.rawAnswers,
+    tb: record.tieBreakerAnswers,
+    tr: record.triggeredTieBreaker ? 1 : 0
+  };
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(compact))));
+  return `${location.origin}${location.pathname}#r=${b64}`;
+}
+
+function tryLoadFromUrlHash() {
+  if (!location.hash.startsWith("#r=")) return false;
+  try {
+    const b64 = location.hash.slice(3);
+    const data = JSON.parse(decodeURIComponent(escape(atob(b64))));
+    const result = computeOctantStats(data.a, data.tb || {});
+    const rec = {
+      id: uuidv4(),
+      token: uuidv4(),
+      sessionCode: data.s || "SHARED",
+      name: data.n || "分享報告",
+      createdAt: data.t || new Date().toISOString(),
+      rawAnswers: data.a,
+      tieBreakerAnswers: data.tb || {},
+      triggeredTieBreaker: Boolean(data.tr),
+      result,
+      notes: { marks: {}, underlines: [], examples: {} }
+    };
+    openReport(rec);
+    showToast(`已開啟 ${rec.name} 的分享報告`);
+    return true;
+  } catch (e) {
+    console.warn("Invalid share hash", e);
+    return false;
+  }
+}
+
+/* ==========================================================================
+   ADMIN DASHBOARD, FACILITATOR RADAR, GROUP REPORT & SANDBOX
+   ========================================================================== */
+async function openAdminDashboard() {
+  if (!state.isAdminAuthed) {
+    openModal(`
+      <h3 style="margin:0 0 8px;">導師後台驗證</h3>
+      <p style="margin:0 0 14px; font-size:0.9rem; color:var(--text-secondary);">請輸入導師通行碼以檢視所有受測者報告、預警雷達及團隊報告。（預設：<code>${escapeHtml(CONFIG.ADMIN_PASSCODE)}</code>）</p>
+      <div class="field">
+        <label for="inpAdminPass">通行碼</label>
+        <input type="password" id="inpAdminPass" placeholder="輸入通行碼" autocomplete="off">
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+        <button class="btn btn-ghost btn-sm" type="button" onclick="closeModal()">取消</button>
+        <button class="btn btn-primary btn-sm" type="button" id="btnConfirmAdminLogin">登入</button>
+      </div>
+    `);
+    const inp = document.getElementById("inpAdminPass");
+    inp.focus();
+    const doLogin = () => {
+      if (inp.value === CONFIG.ADMIN_PASSCODE) {
+        state.isAdminAuthed = true;
+        closeModal();
+        renderAdminView();
+      } else {
+        showToast("通行碼不正確");
+      }
+    };
+    document.getElementById("btnConfirmAdminLogin").addEventListener("click", doLogin);
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
+    return;
+  }
+  await renderAdminView();
+}
+
+async function renderAdminView() {
+  showView("viewAdmin");
+  const all = await Storage.loadAllAssessments();
+  const sessionSet = new Set(Storage.getLocalSessions());
+  all.forEach(r => sessionSet.add(r.sessionCode));
+  const sessions = Array.from(sessionSet);
+
+  const sel = document.getElementById("adminSessionFilter");
+  sel.innerHTML = `<option value="ALL">全部場次 (${all.length} 人)</option>` +
+    sessions.map(s => {
+      const cnt = all.filter(r => r.sessionCode === s).length;
+      return `<option value="${escapeHtml(s)}">${escapeHtml(s)} (${cnt} 人)</option>`;
+    }).join("");
+  if (state.selectedAdminSession !== "ALL" && !sessions.includes(state.selectedAdminSession)) {
+    state.selectedAdminSession = "ALL";
+  }
+  sel.value = state.selectedAdminSession;
+
+  const filtered = state.selectedAdminSession === "ALL"
+    ? all
+    : all.filter(r => r.sessionCode === state.selectedAdminSession);
+
+  renderAdminRoster(filtered);
+  renderGroupReport(filtered);
+  renderSandbox();
+  // Fill Supabase config inputs
+  const cfg = getEffectiveConfig();
+  document.getElementById("cfgSupabaseUrl").value = cfg ? cfg.url : "";
+  document.getElementById("cfgSupabaseKey").value = cfg ? cfg.key : "";
+}
+
+function renderAdminRoster(records) {
+  document.getElementById("rosterCountText").textContent = `目前場次共 ${records.length} 位受測者`;
+  const tbody = document.getElementById("adminRosterBody");
+  if (records.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">此場次暫無紀錄。你可以複製邀請連結給同事，或按右上角「載入 6 人模擬團隊」體驗。</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = records.map(rec => {
+    const r = rec.result;
+    const prios = r.activePriorities.map(id => {
+      const o = OCTANTS.find(x => x.id === id);
+      const isEx = r.extraPriorities.includes(id);
+      return isEx ? `<strong>${o.priorityZh}★</strong>` : o.priorityZh;
+    }).join("、");
+
+    // Facilitator Radar badges (Session 2 Supplement for Facilitators insights)
+    const flags = [];
+    if (rec.triggeredTieBreaker) flags.push(`<span class="badge badge-warn">曾觸發 Tie-Breaker</span>`);
+    if (r.inconsistentScales && r.inconsistentScales.length > 0) flags.push(`<span class="badge badge-warn">作答分歧 (${r.inconsistentScales.join(",")})</span>`);
+    if (r.inclination === "Slight") flags.push(`<span class="badge badge-info">靠近圓心 (Slight)</span>`);
+    if (r.isBorderline) flags.push(`<span class="badge badge-info">貼近 ${r.neighborStyle} 邊界</span>`);
+    if (r.extraPriorities.length > 0) flags.push(`<span class="badge badge-neutral">額外優先項 +${r.extraPriorities.length}</span>`);
+    if (flags.length === 0) flags.push(`<span style="color:var(--text-muted); font-size:0.82rem;">典型分佈</span>`);
+
+    return `
+      <tr>
+        <td><strong>${escapeHtml(rec.name)}</strong><br><span style="font-size:0.78rem;color:var(--text-muted);">${new Date(rec.createdAt).toLocaleDateString("zh-HK")}</span></td>
+        <td><span class="badge badge-neutral">${escapeHtml(rec.sessionCode)}</span></td>
+        <td><span class="badge badge-${r.quad}">${r.styleCode}</span><div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px;">${r.inclination}</div></td>
+        <td style="font-size:0.84rem; max-width:210px;">${prios}</td>
+        <td><div style="display:flex; flex-wrap:wrap; gap:4px;">${flags.join("")}</div></td>
+        <td>
+          <button class="btn btn-secondary btn-sm" type="button" onclick="inspectParticipant('${rec.id}')">檢視 / 匯出 PDF</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+window.inspectParticipant = async function(id) {
+  const all = await Storage.loadAllAssessments();
+  const rec = all.find(r => r.id === id);
+  if (rec) openReport(rec);
+};
+
+function renderGroupReport(records) {
+  const emptyBox = document.getElementById("groupEmptyNotice");
+  const contentBox = document.getElementById("groupReportContent");
+  if (records.length < 2) {
+    emptyBox.classList.remove("hidden");
+    contentBox.classList.add("hidden");
+    return;
+  }
+  emptyBox.classList.add("hidden");
+  contentBox.classList.remove("hidden");
+
+  const sessLabel = state.selectedAdminSession === "ALL" ? "全部場次" : state.selectedAdminSession;
+  document.getElementById("groupReportTitle").textContent = `團隊風格綜合報告 — ${sessLabel}`;
+  document.getElementById("groupReportMeta").textContent = `涵蓋 ${records.length} 位團隊成員 · 生成時間：${new Date().toLocaleString("zh-HK")}`;
+
+  // Team Map SVG
+  document.getElementById("groupTeamMapHolder").innerHTML = renderTeamMapSVG(records, false);
+
+  // Quadrant distribution
+  const qCounts = { D: 0, I: 0, S: 0, C: 0 };
+  records.forEach(r => qCounts[r.result.quad]++);
+  document.getElementById("groupQuadSummary").innerHTML = ["D", "I", "S", "C"].map(q => {
+    const pct = Math.round((qCounts[q] / records.length) * 100);
+    return `
+      <div style="padding:10px 6px; border-radius:8px; background:${QUAD_COLORS[q].light}; border:1.5px solid ${QUAD_COLORS[q].main};">
+        <div style="font-size:1.25rem; font-weight:900; color:${QUAD_COLORS[q].dark};">${q}</div>
+        <div style="font-size:0.9rem; font-weight:800;">${qCounts[q]} 人</div>
+        <div style="font-size:0.76rem; color:var(--text-secondary);">${pct}%</div>
+      </div>
+    `;
+  }).join("");
+
+  // 8 Priorities Heatmap
+  const pCounts = {};
+  OCTANTS.forEach(o => pCounts[o.id] = 0);
+  records.forEach(rec => rec.result.activePriorities.forEach(pid => pCounts[pid]++));
+
+  const heatHtml = OCTANTS.map(o => {
+    const cnt = pCounts[o.id];
+    const pct = Math.round((cnt / records.length) * 100);
+    return `
+      <div class="heat-row">
+        <strong>${o.priorityZh} <span style="font-size:0.72rem;color:var(--text-muted);">(${o.id})</span></strong>
+        <div class="heat-track"><div class="heat-fill" style="width:${pct}%; background:${QUAD_COLORS[o.quad].main};"></div></div>
+        <span style="text-align:right; font-weight:700;">${cnt}/${records.length}</span>
+      </div>
+    `;
+  }).join("");
+  document.getElementById("groupPriorityHeatmap").innerHTML = heatHtml;
+
+  // Auto-generated Neutral-Language Team Dynamics
+  const sortedQuads = ["D", "I", "S", "C"].sort((a, b) => qCounts[b] - qCounts[a]);
+  const topQ = sortedQuads[0];
+  const zeroQuads = sortedQuads.filter(q => qCounts[q] === 0);
+  const topPrios = [...OCTANTS].sort((a, b) => pCounts[b.id] - pCounts[a.id]).slice(0, 2);
+  const lowPrios = [...OCTANTS].sort((a, b) => pCounts[a.id] - pCounts[b.id]).slice(0, 2);
+
+  const insights = `
+    <p><strong>1. 團隊核心傾向：</strong>本組最多成員落在 <strong>${topQ}（${QUAD_COLORS[topQ].name}）</strong> 象限（${qCounts[topQ]} 人），團隊最常聚焦的優先事項為 <strong>「${topPrios[0].priorityZh}」</strong> 及 <strong>「${topPrios[1].priorityZh}」</strong>，顯示大家在這些領域通常能較快達成共識與默契。</p>
+    <p><strong>2. 潛在盲區與拉伸空間：</strong>${zeroQuads.length > 0
+      ? `本組目前未有成員的主風格落在 <strong>${zeroQuads.map(q => `${q}（${QUAD_COLORS[q].name}）`).join("、")}</strong> 象限；同時 <strong>「${lowPrios[0].priorityZh}」</strong> 的覆蓋率較低。團隊作重要決策時，可刻意輪流扮演該角度的「反方提醒者」，避免集體盲點。`
+      : `本組四大象限皆有代表，多元性極佳！由於彼此重視的優先次序差異較大（特別是對角象限 D↔S 與 I↔C），建議會議初期先對齊「目標、節奏與溝通期望」，便能把差異轉化為互補優勢。`
+    }</p>
+    <p style="margin-bottom:0;"><strong>3. 建議工作坊引導提問：</strong></p>
+    <ul style="margin:6px 0 0; padding-left:20px;">
+      <li>望著這張團隊地圖，哪一個發現最令大家意外？</li>
+      <li>面對緊急死線時，我們團隊最容易「做得太多」的是什麼？又最容易「忽略」哪一個角度？</li>
+      <li>下週開始，我們可以訂立哪一條簡單的溝通小默契，令不同風格的同事都合作得更順暢？</li>
+    </ul>
+  `;
+  document.getElementById("groupInsightsBody").innerHTML = insights;
+
+  // Store latest filtered for projection
+  state._latestGroupRecords = records;
+  state._latestHeatHtml = heatHtml;
+  state._latestPrompts = [
+    "望著這張團隊圓點地圖，哪一個分佈特徵最令大家驚喜？",
+    `本組最重視「${topPrios[0].priorityZh}」，這在平常合作中為我們帶來了什麼優勢？`,
+    `針對覆蓋較少的「${lowPrios[0].priorityZh}」，我們可以在下次開會時怎樣刻意補位？`
+  ];
+}
+
+/* ==========================================================================
+   FACILITATOR SANDBOX (8 Sliders Live Preview)
+   ========================================================================== */
+function renderSandbox() {
+  const box = document.getElementById("sandboxSliders");
+  box.innerHTML = OCTANTS.map(o => `
+    <div class="sb-item">
+      <label for="sb_${o.id}">
+        <span>${o.id} · ${o.priorityZh}</span>
+        <span id="sbv_${o.id}">${state.sandboxScores[o.id].toFixed(1)}</span>
+      </label>
+      <input type="range" id="sb_${o.id}" min="1" max="5" step="0.1" value="${state.sandboxScores[o.id]}">
+    </div>
+  `).join("");
+
+  box.querySelectorAll("input[type='range']").forEach(inp => {
+    inp.addEventListener("input", () => {
+      const id = inp.id.replace("sb_", "");
+      state.sandboxScores[id] = Number(inp.value);
+      document.getElementById(`sbv_${id}`).textContent = Number(inp.value).toFixed(1);
+      updateSandboxPreview();
+    });
+  });
+  updateSandboxPreview();
+}
+
+function updateSandboxPreview() {
+  const res = computeFromOctantMeans(state.sandboxScores);
+  document.getElementById("sandboxSvgHolder").innerHTML = renderShadingMapSVG(res, "sbPreview");
+  const coreStr = res.corePriorities.map(id => OCTANTS.find(o => o.id === id).priorityZh).join("、");
+  const extraStr = res.extraPriorities.length
+    ? res.extraPriorities.map(id => OCTANTS.find(o => o.id === id).priorityZh).join("、")
+    : "無";
+  document.getElementById("sandboxReadout").innerHTML = `
+    <strong>即時計算結果：</strong>${res.styleCode} 型（角度 ${res.angle}° · 半徑 ${res.radius} · ${res.inclinationZh}）<br>
+    <strong>核心實色（3 項）：</strong>${coreStr} ｜ <strong>額外直紋：</strong>${extraStr}
+    ${res.isBorderline ? `<br><span style="color:#B45309;font-weight:700;">⚠ 貼近 ${res.neighborStyle} 邊界（Borderline）</span>` : ""}
+  `;
+}
+
+/* ==========================================================================
+   LIVE PROJECTION MODE
+   ========================================================================== */
+function openProjection() {
+  const recs = state._latestGroupRecords || [];
+  if (recs.length < 2) { showToast("需要至少 2 位受測者才能投屏"); return; }
+  state.projAnon = false;
+  updateProjectionView();
+  document.getElementById("projectionOverlay").classList.add("open");
+}
+
+function updateProjectionView() {
+  const recs = state._latestGroupRecords || [];
+  const sessLabel = state.selectedAdminSession === "ALL" ? "全部場次" : state.selectedAdminSession;
+  document.getElementById("projTitle").textContent = `團隊風格地圖 — ${sessLabel}（共 ${recs.length} 人）`;
+  document.getElementById("btnToggleAnon").textContent = state.projAnon ? "切換為顯示稱呼" : "切換為匿名代號 (P1, P2...)";
+  document.getElementById("projMapHolder").innerHTML = renderTeamMapSVG(recs, state.projAnon);
+  document.getElementById("projHeatHolder").innerHTML = state._latestHeatHtml || "";
+  document.getElementById("projPrompts").innerHTML = (state._latestPrompts || []).map(p => `<li style="margin-bottom:8px;">${escapeHtml(p)}</li>`).join("");
+}
+
+/* ==========================================================================
+   DEMO TEAM SEEDER (For Instant Workshop / Group Report Testing)
+   ========================================================================== */
+async function seedDemoTeam() {
+  const targetSess = state.selectedAdminSession === "ALL" ? "DEMO-2026" : state.selectedAdminSession;
+  const presets = [
+    { name: "Sam (示範)", scores: { DI: 2.9, I: 4.3, IS: 2.4, S: 2.5, SC: 4.2, C: 4.7, CD: 4.3, D: 4.5 }, tb: false },
+    { name: "Jamie (示範)", scores: { DI: 2.8, I: 4.1, IS: 4.5, S: 4.4, SC: 3.6, C: 2.7, CD: 2.1, D: 2.3 }, tb: false },
+    { name: "Chris (示範)", scores: { DI: 4.4, I: 4.5, IS: 3.9, S: 2.8, SC: 2.1, C: 2.3, CD: 2.9, D: 4.1 }, tb: true },
+    { name: "Alex (示範)",  scores: { DI: 3.3, I: 3.4, IS: 3.5, S: 3.6, SC: 3.3, C: 3.1, CD: 2.9, D: 3.0 }, tb: true },
+    { name: "Taylor (示範)", scores: { DI: 2.1, I: 2.5, IS: 3.8, S: 4.6, SC: 4.5, C: 3.9, CD: 2.4, D: 2.0 }, tb: false },
+    { name: "Jordan (示範)",scores: { DI: 4.2, I: 2.4, IS: 2.0, S: 1.9, SC: 2.6, C: 4.1, CD: 4.6, D: 4.8 }, tb: false }
+  ];
+
+  for (const p of presets) {
+    const rawAnswers = {};
+    QUESTIONS.forEach((q, idx) => {
+      const base = Math.round(p.scores[q.octant]);
+      rawAnswers[q.id] = Math.max(1, Math.min(5, base + (idx % 3 === 0 ? 0 : (p.tb && idx % 4 === 0 ? -1 : 0))));
+    });
+    const res = computeFromOctantMeans(p.scores, {}, p.tb ? ["D"] : []);
+    await Storage.saveAssessment({
+      id: uuidv4(),
+      token: uuidv4(),
+      sessionCode: targetSess,
+      name: p.name,
+      createdAt: new Date().toISOString(),
+      rawAnswers,
+      tieBreakerAnswers: {},
+      triggeredTieBreaker: p.tb,
+      result: res,
+      notes: { marks: { 0: "yes", 5: "yes" }, underlines: [], examples: {} }
+    });
+  }
+  state.selectedAdminSession = targetSess;
+  await renderAdminView();
+  showToast(`已於場次 ${targetSess} 載入 6 位模擬團隊成員`);
+}
+
+/* ==========================================================================
+   MODAL HELPERS
+   ========================================================================== */
+function openModal(html) {
+  document.getElementById("modalContent").innerHTML = html;
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+window.closeModal = function() {
+  document.getElementById("modalBackdrop").classList.remove("open");
+};
+
+/* ==========================================================================
+   EVENT WIRING & BOOTSTRAP
+   ========================================================================== */
+document.addEventListener("DOMContentLoaded", () => {
+  updateCloudBadge();
+
+  // Check URL ?session=CODE
+  const params = new URLSearchParams(location.search);
+  if (params.get("session")) {
+    document.getElementById("inputSessionCode").value = params.get("session").toUpperCase();
+  }
+
+  // Check draft
+  if (localStorage.getItem(LS_DRAFT_KEY)) {
+    document.getElementById("btnResumeDraft").classList.remove("hidden");
+  }
+
+  // Check share hash #r=...
+  tryLoadFromUrlHash();
+
+  // Top nav
+  document.getElementById("btnHome").addEventListener("click", () => showView("viewIntro"));
+  document.getElementById("btnOpenAdmin").addEventListener("click", openAdminDashboard);
+  document.getElementById("btnOpenHistory").addEventListener("click", () => {
+    const list = Storage.getLocalAssessments();
+    const rows = list.length === 0
+      ? `<p style="color:var(--text-muted);">此瀏覽器暫未有個人評估紀錄。</p>`
+      : list.slice(0, 12).map(r => `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border-light);">
+            <div>
+              <strong>${escapeHtml(r.name)}</strong> <span class="badge badge-${r.result.quad}">${r.result.styleCode}</span>
+              <div style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(r.sessionCode)} · ${new Date(r.createdAt).toLocaleString("zh-HK")}</div>
+            </div>
+            <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal(); inspectParticipant('${r.id}')">開啟</button>
+          </div>
+        `).join("");
+    openModal(`
+      <h3 style="margin:0 0 10px;">本機儲存紀錄</h3>
+      <div>${rows}</div>
+      <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+        <button class="btn btn-primary btn-sm" type="button" onclick="closeModal()">關閉</button>
+      </div>
+    `);
+  });
+
+  // Intro buttons
+  document.getElementById("btnStartQuiz").addEventListener("click", () => startNewQuiz(false));
+  document.getElementById("btnResumeDraft").addEventListener("click", () => startNewQuiz(true));
+  document.getElementById("btnCancelQuiz").addEventListener("click", () => showView("viewIntro"));
+  document.getElementById("btnSubmitStage1").addEventListener("click", handleSubmitStage1);
+  document.getElementById("btnSubmitTieBreaker").addEventListener("click", () => finalizeAssessment(true));
+
+  // Report tabs & actions
+  document.querySelectorAll("#viewReport .tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => switchReportTab(btn.dataset.tab));
+  });
+  document.getElementById("btnDownloadShadingPng").addEventListener("click", () => {
+    if (!state.currentRecord) return;
+    const svg = document.getElementById("shadingMapSvgHolder").innerHTML;
+    downloadSvgAsPng(svg, `WorkStyle_Shading_${state.currentRecord.name}.png`, `${state.currentRecord.name} — ${state.currentRecord.result.styleCode} 型優先事項陰影圖`);
+  });
+  document.getElementById("btnDownloadDotPng").addEventListener("click", () => {
+    if (!state.currentRecord) return;
+    const svg = document.getElementById("dotMapSvgHolder").innerHTML;
+    downloadSvgAsPng(svg, `WorkStyle_DotMap_${state.currentRecord.name}.png`, `${state.currentRecord.name} — ${state.currentRecord.result.styleCode} 型圓點地圖`);
+  });
+  document.getElementById("btnShareLink").addEventListener("click", async () => {
+    if (!state.currentRecord) return;
+    const url = encodeShareHash(state.currentRecord);
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${state.currentRecord.name} 的職場風格報告（${state.currentRecord.result.styleCode} 型）`,
+          text: `我的 WorkStyle Compass 風格係 ${state.currentRecord.result.styleCode} 型（${state.currentRecord.result.inclinationZh}），按此查看完整地圖：`,
+          url
+        });
+        return;
+      } catch (e) {}
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast("已複製結果分享連結！");
+    } catch {
+      prompt("請手動複製以下分享連結：", url);
+    }
+  });
+  document.getElementById("btnExportJson").addEventListener("click", () => {
+    if (!state.currentRecord) return;
+    const blob = new Blob([JSON.stringify(state.currentRecord, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.download = `WorkStyle_${state.currentRecord.name}_${state.currentRecord.result.styleCode}.json`;
+    link.href = URL.createObjectURL(blob);
+    link.click();
+    showToast("已匯出個人紀錄檔 (.json)");
+  });
+  const doPrintPersonal = () => { window.print(); };
+  document.getElementById("btnPrintReport").addEventListener("click", doPrintPersonal);
+  document.getElementById("btnPrintReport2").addEventListener("click", doPrintPersonal);
+
+  document.getElementById("btnCopySharingText").addEventListener("click", async () => {
+    const rec = state.currentRecord;
+    if (!rec) return;
+    const ul = rec.notes.underlines || [];
+    const lines = [
+      `【WorkStyle Compass 分享卡】`,
+      `稱呼：${rec.name}`,
+      `風格：${rec.result.styleCode} 型（${rec.result.inclinationZh}）`,
+      `優先事項：${rec.result.activePriorities.map(id => OCTANTS.find(o => o.id === id).priorityZh).join("、")}`,
+      ``,
+      `最能代表我的句子與例子：`
+    ];
+    ul.forEach((u, i) => {
+      const ex = (rec.notes.examples || {})[`${u.paraIdx}_${u.sentIdx}`] || "（待補充例子）";
+      lines.push(`${i + 1}. 「${u.text}」\n   例子：${ex}`);
+    });
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      showToast("已複製小組分享摘要");
+    } catch { showToast("瀏覽器限制複製，請直接列印 PDF"); }
+  });
+
+  // Admin bindings
+  document.getElementById("btnAdminBackHome").addEventListener("click", () => showView("viewIntro"));
+  document.getElementById("btnAdminSync").addEventListener("click", async () => { await renderAdminView(); showToast("已更新數據"); });
+  document.getElementById("btnAdminLogout").addEventListener("click", () => { state.isAdminAuthed = false; showView("viewIntro"); showToast("已登出導師後台"); });
+  document.getElementById("adminSessionFilter").addEventListener("change", e => {
+    state.selectedAdminSession = e.target.value;
+    renderAdminView();
+  });
+  document.getElementById("btnCreateSession").addEventListener("click", async () => {
+    const raw = document.getElementById("adminNewSession").value.trim().toUpperCase();
+    if (!raw) { showToast("請輸入新場次代碼"); return; }
+    await Storage.ensureSession(raw);
+    state.selectedAdminSession = raw;
+    document.getElementById("adminNewSession").value = "";
+    await renderAdminView();
+    showToast(`已建立場次 ${raw}`);
+  });
+  document.getElementById("btnCopyInviteLink").addEventListener("click", async () => {
+    const sess = state.selectedAdminSession === "ALL" ? "DEMO-2026" : state.selectedAdminSession;
+    const url = `${location.origin}${location.pathname}?session=${encodeURIComponent(sess)}`;
+    try { await navigator.clipboard.writeText(url); showToast(`已複製場次 ${sess} 邀請連結`); }
+    catch { prompt("請複製邀請連結：", url); }
+  });
+  document.getElementById("btnImportJsonTrigger").addEventListener("click", () => document.getElementById("inputImportJson").click());
+  document.getElementById("inputImportJson").addEventListener("change", async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const obj = JSON.parse(await file.text());
+      if (!obj.result || !obj.name) throw new Error("格式無效");
+      if (!obj.id) obj.id = uuidv4();
+      if (state.selectedAdminSession !== "ALL") obj.sessionCode = state.selectedAdminSession;
+      await Storage.saveAssessment(obj);
+      await renderAdminView();
+      showToast(`已匯入 ${obj.name} 的報告`);
+    } catch { showToast("檔案格式錯誤，無法匯入"); }
+    e.target.value = "";
+  });
+
+  document.querySelectorAll("#viewAdmin .tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      ["adminTabRoster", "adminTabGroup", "adminTabSandbox", "adminTabSettings"].forEach(id => {
+        document.getElementById(id).classList.toggle("hidden", id !== btn.dataset.admintab);
+      });
+      document.querySelectorAll("#viewAdmin .tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+    });
+  });
+
+  document.getElementById("btnSeedDemoTeam").addEventListener("click", seedDemoTeam);
+  document.getElementById("btnSeedDemoTeam2").addEventListener("click", seedDemoTeam);
+
+  document.getElementById("btnClearSession").addEventListener("click", async () => {
+    const sess = state.selectedAdminSession;
+    if (!confirm(`確定要清空「${sess === "ALL" ? "全部場次" : sess}」的所有受測者數據嗎？此動作無法還原。`)) return;
+    await Storage.deleteSessionData(sess);
+    await renderAdminView();
+    showToast("已清空所選場次數據");
+  });
+
+  document.getElementById("btnExportCsv").addEventListener("click", async () => {
+    const all = await Storage.loadAllAssessments();
+    const rows = state.selectedAdminSession === "ALL" ? all : all.filter(r => r.sessionCode === state.selectedAdminSession);
+    if (rows.length === 0) { showToast("沒有可匯出的數據"); return; }
+    const header = ["Name", "Session", "Date", "Style", "Quadrant", "Angle", "Radius", "Inclination", "Borderline", "TieBreaker", "CorePriorities", "ExtraPriorities"];
+    const lines = [header.join(",")].concat(rows.map(rec => {
+      const r = rec.result;
+      return [
+        `"${rec.name.replace(/"/g, '""')}"`, rec.sessionCode, rec.createdAt,
+        r.styleCode, r.quad, r.angle, r.radius, r.inclination,
+        r.isBorderline, rec.triggeredTieBreaker,
+        `"${r.corePriorities.join(";")}"`, `"${r.extraPriorities.join(";")}"`
+      ].join(",");
+    }));
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.download = `WorkStyle_Export_${state.selectedAdminSession}.csv`;
+    a.href = URL.createObjectURL(blob);
+    a.click();
+    showToast("已匯出 CSV 數據檔");
+  });
+
+  // Group Report Actions
+  document.getElementById("btnOpenProjection").addEventListener("click", openProjection);
+  document.getElementById("btnCloseProjection").addEventListener("click", () => document.getElementById("projectionOverlay").classList.remove("open"));
+  document.getElementById("btnToggleAnon").addEventListener("click", () => { state.projAnon = !state.projAnon; updateProjectionView(); });
+  document.getElementById("btnDownloadTeamPng").addEventListener("click", () => {
+    const svg = document.getElementById("groupTeamMapHolder").innerHTML;
+    downloadSvgAsPng(svg, `WorkStyle_TeamMap_${state.selectedAdminSession}.png`, `團隊風格分佈地圖 (${state.selectedAdminSession})`);
+  });
+  document.getElementById("btnPrintGroupReport").addEventListener("click", () => window.print());
+
+  // Sandbox Presets
+  document.getElementById("btnSbPresetCExtra").addEventListener("click", () => {
+    state.sandboxScores = { DI: 2.8, I: 4.4, IS: 2.3, S: 2.5, SC: 4.2, C: 4.7, CD: 4.3, D: 4.5 };
+    renderSandbox();
+  });
+  document.getElementById("btnSbPresetBorder").addEventListener("click", () => {
+    state.sandboxScores = { DI: 2.5, I: 3.9, IS: 4.6, S: 4.0, SC: 2.6, C: 1.9, CD: 1.6, D: 2.1 };
+    renderSandbox();
+  });
+  document.getElementById("btnSbPresetCenter").addEventListener("click", () => {
+    state.sandboxScores = { DI: 3.2, I: 3.4, IS: 3.5, S: 3.6, SC: 3.3, C: 3.1, CD: 3.0, D: 3.1 };
+    renderSandbox();
+  });
+
+  // Supabase Config Save
+  document.getElementById("btnSaveSupabaseCfg").addEventListener("click", async () => {
+    const url = document.getElementById("cfgSupabaseUrl").value.trim().replace(/\/$/, "");
+    const key = document.getElementById("cfgSupabaseKey").value.trim();
+    if (!url || !key) { showToast("請同時填寫 URL 及 Anon Key"); return; }
+    localStorage.setItem(LS_CFG_KEY, JSON.stringify({ url, key }));
+    updateCloudBadge();
+    try {
+      await sbFetch("ws_sessions?select=code&limit=1");
+      await renderAdminView();
+      showToast("Supabase 連線成功！");
+    } catch (e) {
+      showToast("連線失敗，請確認已執行建表 SQL 及憑證正確");
+      console.error(e);
+    }
+  });
+  document.getElementById("btnClearSupabaseCfg").addEventListener("click", () => {
+    localStorage.removeItem(LS_CFG_KEY);
+    updateCloudBadge();
+    renderAdminView();
+    showToast("已切換回純本機模式");
+  });
+
+  // Global Escape key handler for modals & projection
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      closeModal();
+      document.getElementById("projectionOverlay").classList.remove("open");
+    }
+  });
+  document.getElementById("modalBackdrop").addEventListener("click", e => {
+    if (e.target.id === "modalBackdrop") closeModal();
+  });
+});
+</script>
+</body>
+</html>
