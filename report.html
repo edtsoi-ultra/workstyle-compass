@@ -77,10 +77,9 @@
           <p style="margin:0; color:var(--text-secondary); font-size:0.92rem;" id="reportMetaLine"></p>
         </div>
         <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-secondary btn-sm" id="btnCopyBookmark" type="button">複製我的專屬連結</button>
-          <button class="btn btn-secondary btn-sm" id="btnShareLink" type="button">分享報告</button>
+          <button class="btn btn-secondary btn-sm" id="btnShareReport" type="button">分享 / 複製報告連結</button>
           <button class="btn btn-secondary btn-sm" id="btnExportJson" type="button">備份 (.json)</button>
-          <button class="btn btn-primary btn-sm" id="btnPrintReport" type="button">匯出 / 列印 PDF</button>
+          <button class="btn btn-primary btn-sm" id="btnExportPdf" type="button">匯出 PDF</button>
         </div>
       </div>
     </div>
@@ -172,6 +171,7 @@
         <div style="margin-top:22px; padding-top:18px; border-top:1px solid var(--border-light);">
           <h3 style="margin:0 0 6px; font-size:1.06rem;">你的傾向強度（Your Inclination）</h3>
           <p id="inclinationExplain" style="margin:0 0 12px; font-size:0.92rem; color:var(--text-secondary);"></p>
+          <div id="radiusBarHolder"></div>
           <div class="inc-grid" id="inclinationCards"></div>
         </div>
 
@@ -284,14 +284,22 @@
 
         <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
           <button class="btn btn-secondary" id="btnCopySharingText" type="button">複製分享文字摘要</button>
-          <button class="btn btn-secondary" id="btnPrintCompact" type="button">列印精簡工作坊版 PDF</button>
-          <button class="btn btn-primary" id="btnPrintFull" type="button">列印完整全冊版 PDF</button>
         </div>
 
         <div class="page-nav-footer no-print">
           <button class="btn btn-secondary btn-sm" type="button" onclick="switchReportTab('tabConnect')">← 上一章</button>
           <button class="btn btn-primary btn-sm" type="button" onclick="switchReportTab('tabIndex')">下一章：12 風格速查庫 →</button>
         </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">想同邊種風格嘅人合作得更好？</h2>
+        <p class="card-subtitle">揀選一位你想改善合作關係的同事風格，這裡會即時顯示專屬互動貼士；你的選擇會被記低，並自動加入「分享文字摘要」末尾，方便你與對方溝通前重溫。</p>
+        <div class="field" style="max-width:440px;">
+          <label for="partnerStyleSelect">我想同邊種風格嘅人合作得更好？</label>
+          <select id="partnerStyleSelect"></select>
+        </div>
+        <div id="partnerTipsBox" style="margin-top:16px;"></div>
       </div>
     </div>
 
@@ -332,13 +340,14 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="config.js"></script>
 <script src="engine.js"></script>
 <script>
 (function () {
   "use strict";
   const {
-    QUAD_COLORS, QUAD_OVERVIEW, OCTANTS, STYLE_PROFILES, STYLE_MS, EXTRA_PRIORITY_MS,
+    QUAD_COLORS, QUAD_OVERVIEW, OCTANTS, REGIONS, STYLE_PROFILES, STYLE_MS, EXTRA_PRIORITY_MS,
     INTERACTION_MATRIX, ACTION_STRATEGIES, STYLE_INDEX,
     renderDotMapSVG, renderShadingMapSVG, renderConnectMapSVG, renderMiniInclinationSVG,
     escapeHtml, showToast, splitSentencesZh, downloadSvgAsPng, encodeShareHash, decodeShareHash, Api
@@ -435,6 +444,7 @@
         <strong>${m.zh}</strong><span>${m.hint}</span>
       </div>
     `).join("");
+    renderRadiusBar(record);
 
     const coreNames = r.corePriorities.map(id => OCTANTS.find(o => o.id === id).priorityZh).join("、");
     const extraNames = r.extraPriorities.map(id => OCTANTS.find(o => o.id === id).priorityZh).join("、");
@@ -461,6 +471,7 @@
     state.selectedConnectQuad = r.quad === "D" ? "S" : "D";
     renderConnect(record);
     renderActionSharing(record);
+    renderPartnerTips(record);
     state.selectedIndexQuad = "ALL";
     renderIndex(record);
 
@@ -697,6 +708,229 @@
     });
   }
 
+  /* ---------- Tab 2: Full-width inclination radius bar with pins + press/drag popup ---------- */
+  function renderRadiusBar(record) {
+    const holder = document.getElementById("radiusBarHolder");
+    if (!holder) return;
+    const r = record.result;
+    const mc = window.WSC.MC || {};
+    const slightMax = typeof mc.INCLINATION_SLIGHT_MAX === "number" ? mc.INCLINATION_SLIGHT_MAX : 0.34;
+    const strongMin = typeof mc.INCLINATION_STRONG_MIN === "number" ? mc.INCLINATION_STRONG_MIN : 0.66;
+    const pct = v => `${(v * 100).toFixed(1)}%`;
+    const pins = [
+      { key: "slight",   pos: slightMax / 2,           label: "溫和 Slight",   title: "溫和傾向（Slight）",   value: `半徑 0.00–${slightMax.toFixed(2)}`, desc: "靠近圓心：行為彈性較高，較易按情境切換不同風格。" },
+      { key: "moderate", pos: (slightMax + strongMin) / 2, label: "中等 Moderate", title: "中等傾向（Moderate）", value: `半徑 ${slightMax.toFixed(2)}–${strongMin.toFixed(2)}`, desc: "居中位置：對所屬風格大部分描述都有明顯共鳴。" },
+      { key: "strong",   pos: (strongMin + 1) / 2,     label: "強烈 Strong",   title: "強烈傾向（Strong）",   value: `半徑 ${strongMin.toFixed(2)}–1.00`, desc: "靠近邊緣：該風格是極自然的舒適圈，表現鮮明。" },
+      { key: "you",      pos: r.radius,               label: "",              title: `你的位置：${r.inclinationZh}`, value: `半徑 ${r.radius.toFixed(2)} · ${r.styleCode} 型`, desc: "你的圓點距離圓心的實際位置。", you: true }
+    ];
+    holder.innerHTML = `
+      <div class="radius-bar-wrap">
+        <div class="radius-bar" id="radiusBar" role="group" aria-label="傾向強度橫條：按住或拖動圓點查看說明">
+          <div class="radius-seg seg-slight" style="left:0; width:${pct(slightMax)};"></div>
+          <div class="radius-seg seg-moderate" style="left:${pct(slightMax)}; width:${pct(strongMin - slightMax)};"></div>
+          <div class="radius-seg seg-strong" style="left:${pct(strongMin)}; width:${pct(1 - strongMin)};"></div>
+          ${pins.map((p, i) => p.you
+            ? `<button type="button" class="radius-user-dot" data-pidx="${i}" style="left:${pct(p.pos)}" aria-label="${p.title}，${p.value}"></button>`
+            : `<button type="button" class="radius-pin" data-pidx="${i}" style="left:${pct(p.pos)}" aria-label="${p.title}，${p.value}"></button><span class="radius-pin-label" style="left:${pct(p.pos)}">${p.label}</span>`).join("")}
+          <div class="radius-popup hidden" id="radiusPopup" role="status"></div>
+        </div>
+        <div class="radius-scale"><span>圓心 0（彈性高）</span><span>你：半徑 ${r.radius.toFixed(2)}</span><span>邊緣 1.0（風格鮮明）</span></div>
+        <p style="margin:6px 0 0; font-size:0.8rem; color:var(--text-muted);">小提示：按住或沿橫條拖動圓點，即可查看每個位置的標題與數值。</p>
+      </div>`;
+
+    const bar = holder.querySelector("#radiusBar");
+    const popup = holder.querySelector("#radiusPopup");
+    let hideTimer = null;
+    const showPinAt = clientX => {
+      const rect = bar.getBoundingClientRect();
+      if (!rect.width) return;
+      const ratio = Math.min(Math.max((clientX - rect.left) / rect.width, 0), 1);
+      let best = pins[0], bestDist = Infinity;
+      pins.forEach(p => { const d = Math.abs(p.pos - ratio); if (d < bestDist) { bestDist = d; best = p; } });
+      popup.innerHTML = `<strong>${escapeHtml(best.title)}</strong>${escapeHtml(best.value)}<br>${escapeHtml(best.desc)}`;
+      popup.style.left = `${Math.min(Math.max(best.pos * 100, 15), 85)}%`;
+      popup.classList.remove("hidden");
+      bar.querySelectorAll(".radius-pin").forEach(el => el.classList.toggle("active-pin", pins[Number(el.dataset.pidx)] === best));
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+    };
+    const scheduleHide = () => {
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => popup.classList.add("hidden"), 1100);
+    };
+    bar.addEventListener("pointerdown", e => showPinAt(e.clientX));
+    bar.addEventListener("pointermove", e => { if (e.buttons > 0 || e.pointerType === "touch") showPinAt(e.clientX); });
+    bar.addEventListener("pointerup", scheduleHide);
+    bar.addEventListener("pointercancel", scheduleHide);
+    bar.querySelectorAll("[data-pidx]").forEach(el => {
+      const showOwn = () => {
+        const rect = bar.getBoundingClientRect();
+        showPinAt(rect.left + pins[Number(el.dataset.pidx)].pos * rect.width);
+      };
+      el.addEventListener("click", showOwn);
+      el.addEventListener("focus", showOwn);
+      el.addEventListener("blur", scheduleHide);
+    });
+  }
+
+  /* ---------- Sharing: personal link, rich summary text, partner-style tips ---------- */
+  function personalReportUrl(rec) {
+    if (rec.id && rec.token) {
+      return new URL(`report.html?id=${encodeURIComponent(rec.id)}&token=${encodeURIComponent(rec.token)}`, location.href).href;
+    }
+    return encodeShareHash(rec);
+  }
+
+  function buildShareSummary(rec, compact = false) {
+    const r = rec.result;
+    const oct = id => OCTANTS.find(o => o.id === id);
+    const lines = [];
+    lines.push(`【WorkStyle Compass 個人風格分享】`);
+    lines.push(`${rec.name} · ${r.styleLabel}（${r.inclinationZh}）`);
+    const profile = STYLE_PROFILES[r.styleCode] || STYLE_PROFILES.C;
+    let oneLine = splitSentencesZh(profile[0].text)[0] || "";
+    if (oneLine.length > 64) oneLine = oneLine.slice(0, 64) + "…";
+    if (oneLine) lines.push(oneLine);
+    lines.push(``);
+    lines.push(`◆ 我的核心優先事項`);
+    r.corePriorities.forEach(id => { const o = oct(id); lines.push(`・${o.priorityZh}（${o.priorityEn}）：${o.desc}`); });
+    r.extraPriorities.forEach(id => { const o = oct(id); lines.push(`・★延伸 ${o.priorityZh}（${o.priorityEn}）：${o.desc}`); });
+    const ms = STYLE_MS[r.styleCode] || STYLE_MS.C;
+    lines.push(``);
+    lines.push(`◆ 我的亮點與留意位`);
+    lines.push(compact
+      ? `✦ 最投入的時刻：${ms.mot[0]}`
+      : `✦ 最投入的時刻：${ms.mot[0]}；${ms.mot[1] || ""}`);
+    lines.push(compact
+      ? `▲ 最易感壓力：${ms.str[0]}`
+      : `▲ 最易感壓力：${ms.str[0]}；${ms.str[1] || ""}`);
+    const ul = rec.notes.underlines || [];
+    if (ul.length > 0) {
+      lines.push(``);
+      lines.push(`◆ 最能代表我的句子`);
+      ul.forEach((u, i) => {
+        const ex = ((rec.notes.examples || {})[`${u.paraIdx}_${u.sentIdx}`] || "").trim();
+        const exCap = compact ? 30 : 60;
+        lines.push(`${i + 1}. 「${u.text}」${ex ? `——我的例子：${ex.length > exCap ? ex.slice(0, exCap) + "…" : ex}` : ""}`);
+      });
+    }
+    const strategies = ACTION_STRATEGIES[r.styleCode] || ACTION_STRATEGIES.C;
+    lines.push(``);
+    lines.push(`◆ 我的行動方案`);
+    strategies.forEach((s, i) => lines.push(compact
+      ? `${i + 1}. ${s.title}`
+      : `${i + 1}. ${s.title}：${s.bullets[0] || ""}`));
+    const partnerCode = rec.notes.partnerStyle || "";
+    if (partnerCode && STYLE_INDEX[partnerCode]) {
+      const region = REGIONS.find(x => x.code === partnerCode);
+      const pair = INTERACTION_MATRIX[r.quad][region.quad];
+      lines.push(``);
+      lines.push(`◆ 我想合作得更好：${region.label}`);
+      lines.push(`・日常溝通：${pair.effective.tips[0]}`);
+      lines.push(`・共同解難：${pair.problemSolving.tips[0]}`);
+      lines.push(`・意見分歧時：${pair.tension.tips[0]}`);
+    }
+    const text = lines.join("\n");
+    if (!compact && text.length > 720) return buildShareSummary(rec, true);
+    return text;
+  }
+
+  function renderPartnerTips(record) {
+    const box = document.getElementById("partnerTipsBox");
+    const sel = document.getElementById("partnerStyleSelect");
+    if (!box || !sel) return;
+    const code = record.notes.partnerStyle || "";
+    if (sel.options.length > 0) sel.value = code;
+    if (!code || !STYLE_INDEX[code]) {
+      box.innerHTML = `<p style="margin:0; font-size:0.9rem; color:var(--text-muted);">尚未選擇——揀選後，這裡會顯示你與該風格同事的互動化學反應與三大實戰策略，分享文字摘要亦會自動附上重點貼士。</p>`;
+      return;
+    }
+    const r = record.result;
+    const region = REGIONS.find(x => x.code === code);
+    const info = STYLE_INDEX[code];
+    const qc = QUAD_COLORS[region.quad];
+    const pair = INTERACTION_MATRIX[r.quad][region.quad];
+    const prioNames = info.priorities.map(id => OCTANTS.find(o => o.id === id).priorityZh).join("、");
+    const scenario = (title, s) => `
+      <div class="scenario-box">
+        <h4>${title}</h4>
+        <p style="margin:0; font-size:0.9rem; color:var(--text-secondary);">${s.summary}</p>
+        <ul>${s.tips.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
+      </div>`;
+    box.innerHTML = `
+      <div style="border:1.5px solid ${qc.main}; border-radius:14px; padding:16px; background:#fff;">
+        <span class="badge badge-${region.quad}">協作對象：${region.label}</span>
+        <p style="margin:10px 0 6px; font-size:0.94rem; color:var(--text-secondary);">${pair.reaction}</p>
+        <p style="margin:0 0 4px; font-size:0.9rem;"><strong>對方最重視：</strong>${prioNames}｜<strong>核心目標：</strong>${info.goals}</p>
+        <p style="margin:0; font-size:0.9rem;"><strong>壓力下傾向：</strong>${info.underPressure}｜<strong>效能提升方向：</strong>${info.growth}</p>
+        <div style="margin-top:12px;">
+          ${scenario("① 提升日常溝通效能", pair.effective)}
+          ${scenario("② 共同解難與決策", pair.problemSolving)}
+          ${scenario("③ 面對張力與意見分歧時", pair.tension)}
+        </div>
+      </div>`;
+  }
+
+  /* ---------- PDF export (html2pdf: full report, all 7 tabs, direct download) ---------- */
+  function sanitizeFilename(s) {
+    return String(s || "").replace(/[\\/:*?"<>|]/g, "_").trim() || "Report";
+  }
+
+  async function exportReportPdf() {
+    const rec = state.currentRecord;
+    if (!rec) return;
+    if (typeof window.html2pdf === "undefined") {
+      showToast("PDF 元件未能載入，請檢查網絡連線後再試");
+      return;
+    }
+    const btn = document.getElementById("btnExportPdf");
+    const origLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "正在生成 PDF…";
+    const r = rec.result;
+    const stage = document.createElement("div");
+    stage.className = "pdf-export-root";
+    stage.innerHTML = `<div class="pdf-head">
+        <h1>${escapeHtml(rec.name)} 的職場風格報告（${r.styleCode} 型）</h1>
+        <p>${escapeHtml(r.styleLabel)} · ${escapeHtml(r.inclinationZh)} · 場次：${escapeHtml(rec.sessionCode)} · 評估日期：${new Date(rec.createdAt).toLocaleString("zh-HK")}</p>
+      </div>`;
+    ["tabOverview", "tabMaps", "tabProfile", "tabMotivators", "tabConnect", "tabAction", "tabIndex"].forEach(tabId => {
+      const src = document.getElementById(tabId);
+      if (!src) return;
+      const clone = src.cloneNode(true);
+      clone.removeAttribute("id");
+      clone.classList.remove("hidden");
+      clone.querySelectorAll("[id]").forEach(el => el.removeAttribute("id"));
+      clone.querySelectorAll(".no-print").forEach(el => el.remove());
+      stage.appendChild(clone);
+    });
+    // Sync live form state (typed examples / partner choice) into the clones
+    stage.querySelectorAll("textarea[data-exkey]").forEach(ta => {
+      const v = (rec.notes.examples || {})[ta.dataset.exkey];
+      if (typeof v === "string") ta.textContent = v;
+    });
+    const selClone = stage.querySelector("#partnerStyleSelect, select");
+    if (selClone) selClone.value = rec.notes.partnerStyle || "";
+    document.body.appendChild(stage);
+    try {
+      await window.html2pdf().set({
+        margin: [10, 10, 12, 10],
+        filename: `WorkStyle-Report-${sanitizeFilename(rec.name)}-${sanitizeFilename(rec.sessionCode)}.pdf`,
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+        pagebreak: { mode: ["css", "legacy"] }
+      }).from(stage).save();
+      showToast("已下載完整 PDF 報告");
+    } catch (err) {
+      console.error("PDF export failed:", err);
+      showToast("PDF 生成失敗，請再試一次");
+    } finally {
+      stage.remove();
+      btn.disabled = false;
+      btn.textContent = origLabel;
+    }
+  }
+
   function renderIndex(record) {
     const r = record.result, filterQ = state.selectedIndexQuad;
     document.querySelectorAll("#indexFilterBtns button").forEach(b => {
@@ -829,20 +1063,33 @@
       if (!state.currentRecord) return;
       downloadSvgAsPng(document.getElementById("dotMapSvgHolder").innerHTML, `WorkStyle_DotMap_${state.currentRecord.name}.png`, `${state.currentRecord.name} — ${state.currentRecord.result.styleCode} 型圓點地圖`);
     });
-    document.getElementById("btnCopyBookmark").addEventListener("click", async () => {
-      if (!state.currentRecord) return;
-      const url = new URL(`report.html?id=${encodeURIComponent(state.currentRecord.id)}&token=${encodeURIComponent(state.currentRecord.token)}`, location.href).href;
-      try { await navigator.clipboard.writeText(url); showToast("已複製你的私人專屬報告連結（請勿外傳）"); }
-      catch { prompt("請複製你的專屬報告連結：", url); }
-    });
-    document.getElementById("btnShareLink").addEventListener("click", async () => {
-      if (!state.currentRecord) return;
-      const url = encodeShareHash(state.currentRecord);
-      if (navigator.share) {
-        try { await navigator.share({ title: `${state.currentRecord.name} 的職場風格報告`, text: `我的 WorkStyle Compass 風格係 ${state.currentRecord.result.styleCode} 型`, url }); return; } catch {}
+    const partnerSel = document.getElementById("partnerStyleSelect");
+    partnerSel.innerHTML = `<option value="">請選擇一種風格…</option>` +
+      REGIONS.map(rg => `<option value="${rg.code}">${escapeHtml(rg.label)}</option>`).join("");
+    partnerSel.addEventListener("change", async () => {
+      const rec = state.currentRecord;
+      if (!rec) return;
+      rec.notes.partnerStyle = partnerSel.value || "";
+      renderPartnerTips(rec);
+      if (!state.isAdminPreview) {
+        await Api.updateMyNotes(rec);
+        showToast(rec.notes.partnerStyle ? "已儲存：協作貼士已加入你的分享摘要" : "已清除協作對象選擇");
       }
-      try { await navigator.clipboard.writeText(url); showToast("已複製報告分享連結！"); }
-      catch { prompt("請複製報告分享連結：", url); }
+    });
+
+    document.getElementById("btnShareReport").addEventListener("click", async () => {
+      const rec = state.currentRecord;
+      if (!rec) return;
+      const url = personalReportUrl(rec);
+      const text = buildShareSummary(rec);
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: `${rec.name} 的 WorkStyle Compass 報告`, text, url });
+          return;
+        } catch (e) { if (e && e.name === "AbortError") return; }
+      }
+      try { await navigator.clipboard.writeText(url); showToast("已複製你的專屬報告連結（請勿外傳）"); }
+      catch { prompt("請複製你的專屬報告連結：", url); }
     });
     document.getElementById("btnExportJson").addEventListener("click", () => {
       if (!state.currentRecord) return;
@@ -853,32 +1100,16 @@
       showToast("已下載個人備份檔 (.json)");
     });
 
-    const doPrint = (compact) => {
-      document.body.classList.toggle("print-compact", compact);
-      window.print();
-      setTimeout(() => document.body.classList.remove("print-compact"), 500);
-    };
-    document.getElementById("btnPrintReport").addEventListener("click", () => doPrint(true));
-    document.getElementById("btnPrintCompact").addEventListener("click", () => doPrint(true));
-    document.getElementById("btnPrintFull").addEventListener("click", () => doPrint(false));
+    document.getElementById("btnExportPdf").addEventListener("click", () => exportReportPdf());
 
     document.getElementById("btnCopySharingText").addEventListener("click", async () => {
       const rec = state.currentRecord;
       if (!rec) return;
-      const ul = rec.notes.underlines || [];
-      const lines = [
-        `【WorkStyle Compass 個人分享卡】`,
-        `稱呼：${rec.name}`,
-        `風格：${rec.result.styleCode} 型（${rec.result.inclinationZh}）`,
-        `優先事項：${rec.result.activePriorities.map(id => OCTANTS.find(o => o.id === id).priorityZh).join("、")}`,
-        ``, `最能代表我的句子與例子：`
-      ];
-      ul.forEach((u, i) => {
-        const ex = (rec.notes.examples || {})[`${u.paraIdx}_${u.sentIdx}`] || "（待補充例子）";
-        lines.push(`${i + 1}. 「${u.text}」\n   例子：${ex}`);
-      });
-      try { await navigator.clipboard.writeText(lines.join("\n")); showToast("已複製小組分享摘要"); }
-      catch { showToast("請改用列印 PDF 匯出"); }
+      const text = buildShareSummary(rec);
+      try { await navigator.clipboard.writeText(text); showToast("已複製分享文字摘要"); }
+      catch {
+        openModal(`<h3 style="margin:0 0 10px;">分享文字摘要</h3><p style="margin:0 0 10px; font-size:0.84rem; color:var(--text-muted);">請長按／全選以下文字自行複製：</p><textarea readonly style="width:100%; min-height:260px; padding:10px; border:1.5px solid var(--border); border-radius:8px; font-family:inherit; font-size:0.9rem;">${escapeHtml(text)}</textarea><div style="display:flex;justify-content:flex-end;margin-top:12px;"><button class="btn btn-primary btn-sm" type="button" onclick="closeModal()">關閉</button></div>`);
+      }
     });
 
     document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });

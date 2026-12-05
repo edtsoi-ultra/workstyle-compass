@@ -47,6 +47,7 @@
     color: var(--text);
     line-height: 1.65;
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
   }
 
   :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
@@ -174,7 +175,7 @@
   /* Forms */
   .form-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
     gap: 16px;
     margin-bottom: 16px;
   }
@@ -307,19 +308,18 @@
   .slider-wrap input[type="range"] { width: 100%; height: 36px; accent-color: var(--primary); cursor: pointer; }
   .slider-ticks { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--text-muted); font-weight: 600; }
 
-  /* Tabs */
+  /* Tabs — full-width wrap layout: never scrolls horizontally */
   .tab-bar {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
-    overflow-x: auto;
     padding-bottom: 8px;
     margin-bottom: 18px;
     border-bottom: 2px solid var(--border-light);
-    -webkit-overflow-scrolling: touch;
   }
   .tab-btn {
     min-height: 44px;
-    padding: 9px 14px;
+    padding: 9px 10px;
     border: 1.5px solid transparent;
     background: transparent;
     color: var(--text-secondary);
@@ -327,9 +327,15 @@
     font-size: 0.9rem;
     border-radius: var(--radius-sm);
     cursor: pointer;
-    white-space: nowrap;
+    white-space: normal;
+    line-height: 1.35;
+    text-align: center;
+    flex: 1 1 138px;
     font-family: inherit;
     transition: all 150ms;
+  }
+  @media (max-width: 600px) {
+    .tab-btn { flex: 1 1 44%; font-size: 0.86rem; }
   }
   .tab-btn:hover { color: var(--primary); background: var(--primary-soft); }
   .tab-btn.active {
@@ -351,7 +357,7 @@
   }
 
   /* Maps & Grid */
-  .maps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 20px; align-items: start; }
+  .maps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr)); gap: 20px; align-items: start; }
   .map-panel {
     background: var(--surface-alt);
     border: 1px solid var(--border-light);
@@ -364,8 +370,8 @@
   .svg-holder { width: 100%; max-width: 420px; margin: 0 auto; }
   .svg-holder svg { width: 100%; height: auto; display: block; }
 
-  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
-  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 14px; }
 
   /* Badges */
   .badge {
@@ -641,7 +647,7 @@
   .idx-card.is-mine { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.14); }
   .idx-meta-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
     gap: 8px 14px;
     font-size: 0.86rem;
     margin: 10px 0;
@@ -661,7 +667,7 @@
   .heat-fill { height: 100%; border-radius: 999px; transition: width 300ms ease; }
 
   /* Sandbox */
-  .sandbox-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+  .sandbox-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 10px; }
   .sb-item { background: var(--surface-alt); border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 10px 12px; }
   .sb-item label { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 700; margin-bottom: 4px; }
   .sb-item input[type="range"] { width: 100%; accent-color: var(--primary); }
@@ -727,11 +733,82 @@
   .corr-pos { background: #DCFCE7; color: #166534; font-weight: 700; }
   .corr-neg { background: #FEE2E2; color: #991B1B; font-weight: 700; }
   .corr-diag { background: #F1F5F9; color: #94A3B8; }
-  .diag-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .diag-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 12px; margin-bottom: 18px; }
   .diag-kpi { background: var(--surface-alt); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 14px; }
   .diag-kpi .kpi-lbl { font-size: 0.8rem; color: var(--text-muted); font-weight: 700; }
   .diag-kpi .kpi-val { font-size: 1.45rem; font-weight: 900; color: var(--text); margin-top: 4px; }
   .diag-kpi .kpi-sub { font-size: 0.78rem; color: var(--text-secondary); margin-top: 2px; }
+
+  /* Inclination Radius Continuum Bar (Tab 2) — full-width, pins + press/drag popup */
+  .radius-bar-wrap { margin: 2px 0 16px; }
+  .radius-bar {
+    position: relative;
+    height: 56px;
+    touch-action: pan-y;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .radius-seg { position: absolute; top: 8px; height: 14px; }
+  .radius-seg.seg-slight { background: #BFDBFE; border-radius: 999px 0 0 999px; }
+  .radius-seg.seg-moderate { background: #93C5FD; }
+  .radius-seg.seg-strong { background: #2563EB; border-radius: 0 999px 999px 0; }
+  .radius-pin {
+    position: absolute; top: 15px; transform: translate(-50%, -50%);
+    width: 21px; height: 21px; border-radius: 50%;
+    background: #fff; border: 3px solid var(--primary);
+    padding: 0; cursor: pointer; z-index: 3; font-family: inherit;
+  }
+  .radius-pin.active-pin { background: var(--primary); }
+  .radius-user-dot {
+    position: absolute; top: 15px; transform: translate(-50%, -50%);
+    width: 27px; height: 27px; border-radius: 50%;
+    background: #0F172A; border: 3.5px solid #F59E0B;
+    padding: 0; cursor: pointer; z-index: 4; font-family: inherit;
+  }
+  .radius-user-dot::after {
+    content: ""; position: absolute; inset: 5.5px; border-radius: 50%; background: #F59E0B;
+  }
+  .radius-pin-label {
+    position: absolute; top: 34px; transform: translateX(-50%);
+    font-size: 0.72rem; font-weight: 700; color: var(--text-muted); white-space: nowrap;
+  }
+  .radius-popup {
+    position: absolute; bottom: calc(100% + 2px); transform: translateX(-50%);
+    background: #0F172A; color: #fff; border-radius: 10px; padding: 9px 12px;
+    font-size: 0.82rem; line-height: 1.5; width: max-content; max-width: 250px;
+    box-shadow: var(--shadow-lg); z-index: 30; pointer-events: none; text-align: left;
+  }
+  .radius-popup strong { display: block; font-size: 0.9rem; margin-bottom: 1px; }
+  .radius-popup::after {
+    content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+    border: 6px solid transparent; border-top-color: #0F172A;
+  }
+  .radius-scale {
+    display: flex; justify-content: space-between; gap: 8px;
+    font-size: 0.76rem; color: var(--text-muted); font-weight: 600;
+  }
+
+  /* PDF Export staging root (off-screen clone rendered by html2pdf) */
+  .pdf-export-root {
+    position: fixed; left: -12000px; top: 0; width: 780px;
+    background: #fff; color: var(--text); z-index: -1; font-size: 15px;
+  }
+  .pdf-export-root .card { box-shadow: none; }
+  .pdf-export-root .print-section { display: block !important; margin-bottom: 18px; }
+  .pdf-export-root .print-break { break-before: page; }
+  .pdf-export-root .print-only-block { display: block !important; }
+  .pdf-export-root .no-print, .pdf-export-root .tab-bar { display: none !important; }
+  .pdf-export-root .maps-grid { grid-template-columns: 1fr 1fr; }
+  .pdf-export-root .svg-holder { max-width: 300px; }
+  .pdf-export-root .para-item, .pdf-export-root .idx-card,
+  .pdf-export-root .action-card, .pdf-export-root .scenario-box,
+  .pdf-export-root .map-panel, .pdf-export-root .ms-card { break-inside: avoid; }
+  .pdf-export-root textarea { min-height: 44px; }
+  .pdf-head { padding: 4px 2px 14px; border-bottom: 3px solid var(--primary); margin-bottom: 18px; }
+  .pdf-head h1 { margin: 0 0 6px; font-size: 1.45rem; }
+  .pdf-head p { margin: 0; color: var(--text-secondary); font-size: 0.92rem; }
 
   /* Print / PDF */
   .print-mark-badge { display: none; font-size: 0.82rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; border: 1px solid #94A3B8; }

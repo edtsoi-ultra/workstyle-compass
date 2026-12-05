@@ -1105,7 +1105,7 @@ function renderMiniInclinationSVG(tier, isActive) {
       link.download = filename; link.href = canvas.toDataURL("image/png"); link.click();
       showToast("已下載高清 PNG 圖片");
     };
-    img.onerror = () => { URL.revokeObjectURL(url); showToast("圖片匯出失敗，請改用列印 PDF"); };
+    img.onerror = () => { URL.revokeObjectURL(url); showToast("圖片匯出失敗，請改用匯出 PDF"); };
     img.src = url;
   }
 
