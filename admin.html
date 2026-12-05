@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WorkStyle Compass — 導師管理控制台</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar no-print">
+  <div class="topbar-inner">
+    <a class="brand" href="admin.html" style="text-decoration:none;" aria-label="導師管理控制台">
+      <span class="brand-badge" aria-hidden="true"></span>
+      <span>
+        WorkStyle Compass · Facilitator Console
+        <span class="brand-sub">導師專用場次管理、團隊報告與信效度控制台</span>
+      </span>
+    </a>
+    <div class="top-actions" id="adminTopActions">
+      <a class="btn btn-secondary btn-sm" href="index.html" target="_blank" rel="noopener">開啟參加者入口 ↗</a>
+      <button class="btn btn-secondary btn-sm hidden" id="btnAdminSync" type="button">重新整理資料</button>
+      <button class="btn btn-ghost btn-sm hidden" id="btnAdminLogout" type="button">登出</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- ==================== VIEW 1: REAL EMAIL/PASSWORD AUTH GATE ==================== -->
+  <section id="viewAuth" class="card auth-shell">
+    <span class="badge badge-info">Trainer Authentication</span>
+    <h1 class="card-title" style="margin-top:10px;">導師控制台登入</h1>
+    <p class="card-subtitle" id="authSubtitle">
+      請使用你於後端認證面板建立的導師電郵及密碼登入。系統採用伺服器端 JWT 權限驗證，前端不包含任何明文密碼。
+    </p>
+
+    <div id="localOfflineBanner" class="hidden" style="margin-bottom:16px; padding:12px 14px; border-radius:10px; background:#EFF6FF; border:1.5px solid #93C5FD; font-size:0.88rem; color:#1E3A8A;">
+      <strong>本機離線預覽模式：</strong><code>config.js</code> 尚未填入雲端 API 憑證。你可以先進入本機預覽模式測試所有導師功能；正式部署給同事前請務必填入雲端憑證並執行 <code>schema.sql</code>。
+      <div style="margin-top:10px;">
+        <button class="btn btn-primary btn-sm" id="btnEnterLocalMode" type="button">進入本機預覽模式 →</button>
+      </div>
+    </div>
+
+    <form id="formTrainerLogin">
+      <div class="field" style="margin-bottom:14px;">
+        <label for="inpEmail">導師登入電郵</label>
+        <input type="email" id="inpEmail" required autocomplete="username" placeholder="trainer@example.com">
+      </div>
+      <div class="field" style="margin-bottom:14px;">
+        <label for="inpPassword">密碼</label>
+        <input type="password" id="inpPassword" required autocomplete="current-password" placeholder="輸入導師密碼">
+      </div>
+      <div id="authErrorMsg" style="color:#DC2626; font-weight:700; font-size:0.88rem; margin-bottom:12px;"></div>
+      <button class="btn btn-primary" id="btnLoginSubmit" type="submit" style="width:100%;">登入導師控制台</button>
+    </form>
+  </section>
+
+  <!-- ==================== VIEW 2: FACILITATOR DASHBOARD ==================== -->
+  <section id="viewDashboard" class="hidden">
+    <div class="card">
+      <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+        <div>
+          <span class="badge badge-D" id="authUserBadge">已驗證導師</span>
+          <h1 class="card-title" style="margin-top:6px; margin-bottom:2px;">場次管理、預警雷達與團隊綜合報告</h1>
+          <p style="margin:0; font-size:0.9rem; color:var(--text-secondary);" id="adminSyncSummary"></p>
+        </div>
+      </div>
+
+      <div id="adminCloudErrorBox" class="hidden no-print" style="margin-bottom:14px; padding:12px 14px; border-radius:8px; background:#FEF2F2; border:1.5px solid #DC2626; color:#991B1B; font-size:0.88rem;"></div>
+
+      <!-- Session Filter Bar -->
+      <div class="no-print" style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; padding:14px; background:var(--surface-alt); border-radius:var(--radius-md); border:1px solid var(--border-light); margin-bottom:18px;">
+        <div class="field" style="flex:1; min-width:220px;">
+          <label for="adminSessionFilter">篩選工作坊場次（Batch）</label>
+          <select id="adminSessionFilter"></select>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" id="btnCopyInviteLink" type="button">複製參加者邀請連結</button>
+          <button class="btn btn-secondary btn-sm" id="btnImportJsonTrigger" type="button">匯入同事 .json</button>
+          <input type="file" id="inputImportJson" accept=".json" class="hidden">
+        </div>
+      </div>
+
+      <!-- Admin Sub-Tabs -->
+      <div class="tab-bar no-print" role="tablist">
+        <button class="tab-btn active" data-admintab="adminTabRoster" type="button">1. 參加者名單與雷達</button>
+        <button class="tab-btn" data-admintab="adminTabGroup" type="button">2. 團隊綜合報告</button>
+        <button class="tab-btn" data-admintab="adminTabBatches" type="button">3. 場次與報告解鎖</button>
+        <button class="tab-btn" data-admintab="adminTabDiagnostics" type="button">4. 信效度檢視 (唯讀)</button>
+        <button class="tab-btn" data-admintab="adminTabSandbox" type="button">5. 手動陰影沙盒</button>
+        <button class="tab-btn" data-admintab="adminTabConfig" type="button">6. 量測參數與安全檢視</button>
+      </div>
+
+      <!-- TAB 1: ROSTER -->
+      <div id="adminTabRoster">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <strong id="rosterCountText">共 0 位參加者</strong>
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.86rem; cursor:pointer; user-select:none;">
+              <input type="checkbox" id="chkIncludeDemo" style="width:18px; height:18px; accent-color:var(--primary);">
+              <span>包含示範數據</span>
+            </label>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" id="btnSeedDemoTeam" type="button">載入 6 人示範預覽</button>
+            <button class="btn btn-secondary btn-sm" id="btnExportCsv" type="button">匯出 CSV</button>
+            <button class="btn btn-danger btn-sm" id="btnClearSession" type="button">清空此場次</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>稱呼</th>
+                <th>場次</th>
+                <th>風格 / 傾向</th>
+                <th>生效優先事項</th>
+                <th>導師預警雷達</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="adminRosterBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 2: GROUP REPORT -->
+      <div id="adminTabGroup" class="hidden">
+        <div id="groupEmptyNotice" class="hidden" style="text-align:center; padding:32px; background:var(--surface-alt); border-radius:var(--radius-md);">
+          <p style="margin:0 0 12px; font-weight:700;">目前所選場次尚未有參加者紀錄。</p>
+          <p style="margin:0 0 16px; font-size:0.9rem; color:var(--text-secondary);">請複製邀請連結讓同事填寫，或載入 6 人示範團隊預覽。</p>
+          <button class="btn btn-primary btn-sm" id="btnSeedDemoTeam2" type="button">載入 6 人示範預覽</button>
+        </div>
+
+        <div id="groupReportContent" class="hidden">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+            <div>
+              <h2 class="card-title" style="margin-bottom:2px;" id="groupReportTitle">團隊風格綜合報告</h2>
+              <span style="font-size:0.88rem; color:var(--text-secondary);" id="groupReportMeta"></span>
+            </div>
+            <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.86rem; cursor:pointer;">
+                <input type="checkbox" id="chkGroupIncludeDemo" style="width:18px; height:18px; accent-color:var(--primary);">
+                <span>包含示範數據</span>
+              </label>
+              <button class="btn btn-primary btn-sm" id="btnOpenProjection" type="button">投屏簡報模式</button>
+              <button class="btn btn-secondary btn-sm" id="btnDownloadTeamPng" type="button">下載團隊地圖 (PNG)</button>
+              <button class="btn btn-secondary btn-sm" id="btnPrintGroupReport" type="button">列印團隊 PDF</button>
+            </div>
+          </div>
+
+          <div id="groupSinglePaxBanner" class="hidden no-print" style="margin-bottom:14px; padding:10px 14px; border-radius:8px; background:#EFF6FF; border:1px solid #93C5FD; font-size:0.88rem; color:#1E40AF;">
+            目前場次已載入 <strong>1 位真實參加者</strong> 的數據；隨更多同事提交評估，團隊分佈與協作洞察會即時更新。
+          </div>
+
+          <div class="maps-grid">
+            <div class="map-panel">
+              <h3>團隊圓點總分佈圖（Team Map）</h3>
+              <p class="map-cap">呈現全組於 12 個風格區域的分佈密度與潛在盲區</p>
+              <div class="svg-holder" id="groupTeamMapHolder"></div>
+            </div>
+            <div class="map-panel" style="text-align:left;">
+              <h3 style="text-align:center;">四大象限分佈 &amp; 8 大優先事項熱度</h3>
+              <p class="map-cap" style="text-align:center;">顯示團隊整體最常聚焦的工作動力</p>
+              <div id="groupQuadSummary" style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:18px; text-align:center;"></div>
+              <div id="groupPriorityHeatmap"></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:18px; background:var(--surface-alt);">
+            <h3 style="margin:0 0 10px;">團隊協作觀察與引導建議（中性語言）</h3>
+            <div id="groupInsightsBody" style="font-size:0.94rem;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: BATCH MANAGEMENT + RELEASE REPORTS GATE -->
+      <div id="adminTabBatches" class="hidden">
+        <h3 style="margin:0 0 6px;">場次批次管理與「報告現場解鎖」開關</h3>
+        <p style="margin:0 0 14px; font-size:0.9rem; color:var(--text-secondary);">
+          你可以為每個工作坊設定獨立批次。建議課前收集問卷時先把<strong>「報告解鎖」設為暫鎖（🔒）</strong>，待課堂講完基石原則後再一鍵釋出（🔓），參加者刷新專屬連結即可同步查看個人報告。
+        </p>
+
+        <div class="form-grid" style="background:var(--surface-alt); padding:14px; border-radius:var(--radius-md); border:1px solid var(--border-light);">
+          <div class="field">
+            <label for="newBatchCode">場次代碼（英數短碼）</label>
+            <input type="text" id="newBatchCode" placeholder="例如：LD-202612">
+          </div>
+          <div class="field">
+            <label for="newBatchTitle">顯示名稱（參加者看到的標題）</label>
+            <input type="text" id="newBatchTitle" placeholder="例如：12月跨部門協作工作坊">
+          </div>
+          <div class="field">
+            <label for="newBatchRelease">完成後報告顯示方式</label>
+            <select id="newBatchRelease">
+              <option value="true">🔓 填完即時顯示報告</option>
+              <option value="false">🔒 課前暫鎖（待現場解鎖）</option>
+            </select>
+          </div>
+          <div class="field" style="display:flex; align-items:flex-end;">
+            <button class="btn btn-primary" id="btnAddBatch" type="button" style="width:100%;">新增並開放場次</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>場次代碼</th>
+                <th>顯示名稱</th>
+                <th>填答狀態</th>
+                <th>報告釋出狀態</th>
+                <th>真實人數</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="batchListBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 4: READ-ONLY SAMPLE-GATED PSYCHOMETRIC DIAGNOSTICS -->
+      <div id="adminTabDiagnostics" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h3 style="margin:0;">量表信效度與問卷回饋檢視（唯讀模式）</h3>
+            <p style="margin:4px 0 0; font-size:0.88rem; color:var(--text-secondary);">核心計分與 8 軸幾何已鎖定，絕不會因小樣本自動改動權重。需更改量測參數時請於 <code>config.js</code> 手動升版。</p>
+          </div>
+          <span class="badge badge-info" id="diagVersionPill">題庫版本：v3.0</span>
+        </div>
+
+        <div id="diagGateBanner" style="padding:14px 16px; border-radius:10px; margin-bottom:16px; font-size:0.9rem;"></div>
+        <div class="diag-kpi-grid" id="diagKpiGrid"></div>
+
+        <div id="diagQuantWrap" class="hidden">
+          <div class="card" style="background:var(--surface-alt); margin-bottom:16px;">
+            <h4 style="margin:0 0 8px;">1. 八軸內部一致性（Cronbach's Alpha · 基於 4 題基礎量表）</h4>
+            <p style="margin:0 0 12px; font-size:0.84rem; color:var(--text-muted);">參考標準：≥.80 良好｜.70–.79 可接受｜&lt;.70 建議檢視最弱題項（校正題總相關 r_it &lt; .25）。</p>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>量表 (Octant)</th><th>Cronbach's α</th><th>評級</th><th>平均分 / SD</th><th>最弱題項與 r_it</th></tr></thead>
+                <tbody id="diagAlphaBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" style="background:var(--surface-alt); margin-bottom:16px;">
+            <h4 style="margin:0 0 8px;">2. 8×8 環形互相關矩陣（Circumplex Construct Check）</h4>
+            <p style="margin:0 0 12px; font-size:0.84rem; color:var(--text-muted);">理論預期：對角量表（D↔S、I↔C、DI↔SC、CD↔IS）應呈負相關（紅底）；相鄰量表應呈弱至中等正相關（綠底）。</p>
+            <div class="table-wrap" id="diagCorrMatrixHolder"></div>
+          </div>
+        </div>
+
+        <div class="card" style="background:var(--surface-alt); margin-bottom:0;">
+          <h4 style="margin:0 0 8px;">3. 參加者段落驗證回饋（✓ / ? / ✗ 表面效度紀錄）</h4>
+          <p style="margin:0 0 12px; font-size:0.84rem; color:var(--text-muted);">匯總真實參加者在個人報告標記的回饋，協助導師識別偏模糊段落（純參考，不影響計分）。</p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>風格</th><th>已有標記人數</th><th>✓ 似我</th><th>? 唔確定</th><th>✗ 唔似</th><th>共鳴率 (✓)</th></tr></thead>
+              <tbody id="diagFaceValidityBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: SANDBOX -->
+      <div id="adminTabSandbox" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h3 style="margin:0;">手動 8 軸陰影沙盒（Facilitator Sandbox）</h3>
+            <p style="margin:4px 0 0; font-size:0.88rem; color:var(--text-secondary);">拖拉以下 8 條量表分數，即時模擬圓點落點、傾斜距離與實色＋直紋陰影。</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" id="btnSbPresetCExtra" type="button">預設：C + 結果/熱情直紋</button>
+            <button class="btn btn-secondary btn-sm" id="btnSbPresetBorder" type="button">預設：SI / IS 踩界</button>
+            <button class="btn btn-secondary btn-sm" id="btnSbPresetCenter" type="button">預設：靠近圓心 (Slight)</button>
+          </div>
+        </div>
+        <div class="maps-grid">
+          <div>
+            <div class="sandbox-grid" id="sandboxSliders"></div>
+            <div style="margin-top:14px; padding:12px; background:var(--primary-soft); border-radius:var(--radius-sm); font-size:0.88rem;" id="sandboxReadout"></div>
+          </div>
+          <div class="map-panel">
+            <h3>即時陰影與圓點預覽</h3>
+            <div class="svg-holder" id="sandboxSvgHolder"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 6: ACTIVE MEASUREMENT CONFIG & SECURITY AUDIT -->
+      <div id="adminTabConfig" class="hidden">
+        <h3 style="margin:0 0 8px;">現行量測參數與安全狀態（唯讀檢視）</h3>
+        <p style="margin:0 0 14px; font-size:0.9rem; color:var(--text-secondary);">
+          所有量測門檻均集中於獨立檔案 <code>config.js</code> 管理，修改後請同步升級 <code>QUESTIONNAIRE_VERSION</code> 並重新部署。後端權限隔離腳本見專案內的 <code>schema.sql</code>。
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>參數名稱（config.js）</th><th>現行數值</th><th>作用說明</th></tr></thead>
+            <tbody id="configAuditBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="disclaimer-footer">
+  WorkStyle Compass（職場風格雷達）· 導師專用控制台 · 請勿將 <code>admin.html</code> 網址公開給參加者。
+</footer>
+
+<!-- ==================== LIVE PROJECTION OVERLAY ==================== -->
+<div class="projection-overlay" id="projectionOverlay" role="dialog" aria-modal="true" aria-label="投屏簡報模式">
+  <div class="proj-inner">
+    <div class="proj-bar">
+      <div>
+        <span class="badge badge-info">Live Projection Mode · 投屏模式</span>
+        <h2 style="margin:6px 0 0; font-size:1.5rem;" id="projTitle">團隊風格分佈地圖</h2>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-secondary btn-sm" id="btnToggleAnon" type="button">切換為匿名代號 (P1, P2...)</button>
+        <button class="btn btn-danger btn-sm" id="btnCloseProjection" type="button">離開投屏 (Esc)</button>
+      </div>
+    </div>
+    <div class="proj-grid">
+      <div class="proj-card" style="text-align:center;">
+        <h3 style="margin:0 0 10px;">團隊 12 區圓點總覽</h3>
+        <div style="max-width:520px; margin:0 auto;" id="projMapHolder"></div>
+      </div>
+      <div class="proj-card">
+        <h3 style="margin:0 0 12px;">8 大優先事項團隊熱度</h3>
+        <div id="projHeatHolder"></div>
+        <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-light);">
+          <h4 style="margin:0 0 8px;">現場互動討論問題</h4>
+          <ul id="projPrompts" style="margin:0; padding-left:20px; font-size:0.95rem;"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="engine.js"></script>
+<script>
+(function () {
+  "use strict";
+  const {
+    MC, QUESTIONNAIRE_VERSION, QUAD_COLORS, OCTANTS, REGIONS, QUESTIONS,
+    isLegacyV2Answers, computeFromOctantMeans, renderShadingMapSVG, renderTeamMapSVG,
+    escapeHtml, uuidv4, showToast, downloadSvgAsPng, Auth, Api
+  } = window.WSC;
+
+  const state = {
+    batches: [],
+    allRecords: [],
+    selectedSession: "ALL",
+    includeDemo: false,
+    projAnon: false,
+    localPreviewActive: false,
+    sandboxScores: { DI: 2.8, I: 4.3, IS: 2.5, S: 2.6, SC: 4.1, C: 4.6, CD: 4.2, D: 4.4 }
+  };
+
+  function showAuthScreen() {
+    document.getElementById("viewAuth").classList.remove("hidden");
+    document.getElementById("viewDashboard").classList.add("hidden");
+    document.getElementById("btnAdminSync").classList.add("hidden");
+    document.getElementById("btnAdminLogout").classList.add("hidden");
+
+    const cloudOn = Api.isCloudEnabled();
+    document.getElementById("localOfflineBanner").classList.toggle("hidden", cloudOn);
+    document.getElementById("formTrainerLogin").classList.toggle("hidden", !cloudOn);
+  }
+
+  function showDashboardScreen() {
+    document.getElementById("viewAuth").classList.add("hidden");
+    document.getElementById("viewDashboard").classList.remove("hidden");
+    document.getElementById("btnAdminSync").classList.remove("hidden");
+    document.getElementById("btnAdminLogout").classList.remove("hidden");
+  }
+
+  function getFilteredRecords() {
+    let list = state.allRecords;
+    if (state.selectedSession !== "ALL") list = list.filter(r => r.sessionCode === state.selectedSession);
+    if (!state.includeDemo) list = list.filter(r => !r.isDemo);
+    return list;
+  }
+
+  async function refreshDashboard() {
+    const errBox = document.getElementById("adminCloudErrorBox");
+    errBox.classList.add("hidden");
+
+    const inMemDemos = state.allRecords.filter(r => r.isDemo);
+    try {
+      state.batches = await Api.loadBatches(true);
+      const fetched = await Api.adminListAssessments();
+      const map = new Map();
+      inMemDemos.forEach(r => map.set(r.id, r));
+      fetched.forEach(r => map.set(r.id, r));
+      state.allRecords = Array.from(map.values()).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    } catch (e) {
+      if (String(e.message).includes("過期") || String(e.message).includes("401")) {
+        showToast("登入逾時，請重新登入");
+        Auth.clearSession();
+        showAuthScreen();
+        return;
+      }
+      errBox.textContent = `資料載入錯誤：${e.message}。請確認 schema.sql 已執行且登入電郵與 wsc_is_trainer() 一致。`;
+      errBox.classList.remove("hidden");
+    }
+
+    const sess = Auth.getSession();
+    document.getElementById("authUserBadge").textContent = Api.isCloudEnabled()
+      ? `已驗證導師：${(sess && sess.email) || "Authenticated"}`
+      : "本機預覽模式（未接駁雲端）";
+
+    const realCount = state.allRecords.filter(r => !r.isDemo).length;
+    const demoCount = state.allRecords.filter(r => r.isDemo).length;
+    if (realCount === 0 && demoCount > 0) state.includeDemo = true;
+
+    document.getElementById("chkIncludeDemo").checked = state.includeDemo;
+    document.getElementById("chkGroupIncludeDemo").checked = state.includeDemo;
+    document.getElementById("adminSyncSummary").textContent =
+      `題庫版本：${QUESTIONNAIRE_VERSION} · 真實參加者：${realCount} 人${demoCount ? ` · 示範預覽：${demoCount} 人` : ""}`;
+
+    // Session filter dropdown
+    const batchMap = new Map();
+    state.batches.forEach(b => batchMap.set(b.code, b.title));
+    state.allRecords.forEach(r => { if (!batchMap.has(r.sessionCode)) batchMap.set(r.sessionCode, r.sessionCode); });
+
+    const sel = document.getElementById("adminSessionFilter");
+    sel.innerHTML = `<option value="ALL">全部場次（真實 ${realCount} 人）</option>` +
+      Array.from(batchMap.entries()).map(([code, title]) => {
+        const cnt = state.allRecords.filter(r => r.sessionCode === code && !r.isDemo).length;
+        return `<option value="${escapeHtml(code)}">${escapeHtml(title)} [${escapeHtml(code)}] — 真實 ${cnt} 人</option>`;
+      }).join("");
+    if (state.selectedSession !== "ALL" && !batchMap.has(state.selectedSession)) state.selectedSession = "ALL";
+    sel.value = state.selectedSession;
+
+    const filtered = getFilteredRecords();
+    renderRoster(filtered);
+    renderGroupReport(filtered);
+    renderBatches();
+    renderDiagnostics();
+    renderSandbox();
+    renderConfigAudit();
+  }
+
+  function renderRoster(records) {
+    document.getElementById("rosterCountText").textContent = `顯示 ${records.length} 位參加者`;
+    const tbody = document.getElementById("adminRosterBody");
+    if (records.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">目前條件下暫無紀錄。可複製參加者邀請連結，或按上方載入 6 人示範預覽。</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = records.map(rec => {
+      const r = rec.result;
+      const prios = r.activePriorities.map(id => {
+        const o = OCTANTS.find(x => x.id === id);
+        return r.extraPriorities.includes(id) ? `<strong>${o.priorityZh}★</strong>` : o.priorityZh;
+      }).join("、");
+
+      const ver = rec.questionnaireVersion || (isLegacyV2Answers(rec.rawAnswers) ? "v2" : QUESTIONNAIRE_VERSION);
+      const flags = [`<span class="badge badge-neutral">${escapeHtml(ver)}</span>`];
+      if (rec.isDemo) flags.push(`<span class="badge badge-neutral">示範</span>`);
+      const exOcts = (rec.adaptiveMeta && rec.adaptiveMeta.extraOctants) || [];
+      if (exOcts.length > 0) flags.push(`<span class="badge badge-warn">針對補題(${exOcts.join(",")})</span>`);
+      else if (rec.triggeredTieBreaker) flags.push(`<span class="badge badge-warn">平手/邊界校準</span>`);
+      if (r.inconsistentScales && r.inconsistentScales.length > 0) flags.push(`<span class="badge badge-warn">仍有分歧(${r.inconsistentScales.join(",")})</span>`);
+      if (r.inclination === "Slight") flags.push(`<span class="badge badge-info">靠近圓心</span>`);
+      if (r.isBorderline) flags.push(`<span class="badge badge-info">貼近 ${r.neighborStyle} 邊界</span>`);
+      if (r.extraPriorities.length > 0) flags.push(`<span class="badge badge-neutral">額外項 +${r.extraPriorities.length}</span>`);
+
+      return `<tr>
+        <td><strong>${escapeHtml(rec.name)}</strong><br><span style="font-size:0.78rem;color:var(--text-muted);">${new Date(rec.createdAt).toLocaleString("zh-HK")}</span></td>
+        <td><span class="badge badge-neutral">${escapeHtml(rec.sessionCode)}</span></td>
+        <td><span class="badge badge-${r.quad}">${r.styleCode}</span><div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px;">${r.inclination}</div></td>
+        <td style="font-size:0.84rem; max-width:200px;">${prios}</td>
+        <td><div style="display:flex; flex-wrap:wrap; gap:4px;">${flags.join("")}</div></td>
+        <td><button class="btn btn-secondary btn-sm" type="button" onclick="openParticipantReport('${rec.id}')">檢視 / PDF</button></td>
+      </tr>`;
+    }).join("");
+  }
+
+  window.openParticipantReport = function (id) {
+    const rec = state.allRecords.find(r => r.id === id);
+    if (!rec) return;
+    Api.setAdminPreviewHandoff(rec);
+    location.href = `report.html?admin_view=1&id=${encodeURIComponent(rec.id)}`;
+  };
+
+  function renderGroupReport(records) {
+    const emptyBox = document.getElementById("groupEmptyNotice");
+    const contentBox = document.getElementById("groupReportContent");
+    if (records.length === 0) { emptyBox.classList.remove("hidden"); contentBox.classList.add("hidden"); return; }
+    emptyBox.classList.add("hidden"); contentBox.classList.remove("hidden");
+    document.getElementById("groupSinglePaxBanner").classList.toggle("hidden", records.length !== 1);
+
+    const sessLabel = state.selectedSession === "ALL" ? "全部場次" : state.selectedSession;
+    document.getElementById("groupReportTitle").textContent = `團隊風格綜合報告 — ${sessLabel}`;
+    document.getElementById("groupReportMeta").textContent = `涵蓋 ${records.length} 位參加者（${state.includeDemo ? "含示範預覽" : "純真實數據"}）· 更新：${new Date().toLocaleString("zh-HK")}`;
+    document.getElementById("groupTeamMapHolder").innerHTML = renderTeamMapSVG(records, false);
+
+    const qCounts = { D: 0, I: 0, S: 0, C: 0 };
+    records.forEach(r => qCounts[r.result.quad]++);
+    document.getElementById("groupQuadSummary").innerHTML = ["D", "I", "S", "C"].map(q => {
+      const pct = Math.round((qCounts[q] / records.length) * 100);
+      return `<div style="padding:10px 6px; border-radius:8px; background:${QUAD_COLORS[q].light}; border:1.5px solid ${QUAD_COLORS[q].main};">
+        <div style="font-size:1.25rem; font-weight:900; color:${QUAD_COLORS[q].dark};">${q}</div>
+        <div style="font-size:0.9rem; font-weight:800;">${qCounts[q]} 人</div>
+        <div style="font-size:0.76rem; color:var(--text-secondary);">${pct}%</div>
+      </div>`;
+    }).join("");
+
+    const pCounts = {};
+    OCTANTS.forEach(o => pCounts[o.id] = 0);
+    records.forEach(rec => rec.result.activePriorities.forEach(pid => pCounts[pid]++));
+
+    const heatHtml = OCTANTS.map(o => {
+      const cnt = pCounts[o.id], pct = Math.round((cnt / records.length) * 100);
+      return `<div class="heat-row">
+        <strong>${o.priorityZh} <span style="font-size:0.72rem;color:var(--text-muted);">(${o.id})</span></strong>
+        <div class="heat-track"><div class="heat-fill" style="width:${pct}%; background:${QUAD_COLORS[o.quad].main};"></div></div>
+        <span style="text-align:right; font-weight:700;">${cnt}/${records.length}</span>
+      </div>`;
+    }).join("");
+    document.getElementById("groupPriorityHeatmap").innerHTML = heatHtml;
+
+    const sortedQuads = ["D", "I", "S", "C"].sort((a, b) => qCounts[b] - qCounts[a]);
+    const topQ = sortedQuads[0], zeroQuads = sortedQuads.filter(q => qCounts[q] === 0);
+    const topPrios = [...OCTANTS].sort((a, b) => pCounts[b.id] - pCounts[a.id]).slice(0, 2);
+    const lowPrios = [...OCTANTS].sort((a, b) => pCounts[a.id] - pCounts[b.id]).slice(0, 2);
+
+    document.getElementById("groupInsightsBody").innerHTML = `
+      <p><strong>1. 團隊核心傾向：</strong>目前最多成員落在 <strong>${topQ}（${QUAD_COLORS[topQ].name}）</strong> 象限（${qCounts[topQ]} 人），團隊最常聚焦的優先事項為 <strong>「${topPrios[0].priorityZh}」</strong> 及 <strong>「${topPrios[1].priorityZh}」</strong>。</p>
+      <p><strong>2. 潛在盲區與互補策略：</strong>${zeroQuads.length > 0
+        ? `目前未有成員主風格落在 <strong>${zeroQuads.map(q => `${q}（${QUAD_COLORS[q].name}）`).join("、")}</strong> 象限，<strong>「${lowPrios[0].priorityZh}」</strong> 覆蓋率亦偏低。重要決策時可刻意安排輪值「反方視角」補位。`
+        : `本組四大象限皆有代表，多元性極佳！面對對角象限（D↔S、I↔C）合作時，開會初期先對齊目標、時間表與溝通期望，便能發揮最大互補威力。`
+      }</p>
+      <p style="margin-bottom:0;"><strong>3. 建議工作坊引導提問：</strong></p>
+      <ul style="margin:6px 0 0; padding-left:20px;">
+        <li>望著這張團隊地圖，哪一個分佈特徵最令大家驚喜？</li>
+        <li>面對緊迫死線時，我們最容易「做得太多」的是甚麼？最容易忽略哪一個視角？</li>
+        <li>下週開始，我們可以訂立哪一條簡單的小默契，令跨風格溝通更省力？</li>
+      </ul>
+    `;
+
+    state._latestGroupRecords = records;
+    state._latestHeatHtml = heatHtml;
+    state._latestPrompts = [
+      "望著這張團隊圓點地圖，哪一個發現最令大家意外？",
+      `本組最重視「${topPrios[0].priorityZh}」，這在日常合作中為我們帶來了甚麼優勢？`,
+      `針對覆蓋較少的「${lowPrios[0].priorityZh}」，下次開會時我們可以怎樣刻意補位？`
+    ];
+  }
+
+  function renderBatches() {
+    const tbody = document.getElementById("batchListBody");
+    tbody.innerHTML = state.batches.map(b => {
+      const cnt = state.allRecords.filter(r => r.sessionCode === b.code && !r.isDemo).length;
+      return `<tr>
+        <td><strong>${escapeHtml(b.code)}</strong></td>
+        <td>${escapeHtml(b.title)}</td>
+        <td><span class="badge ${b.isActive ? "badge-D" : "badge-neutral"}">${b.isActive ? "開放填寫" : "已關閉"}</span></td>
+        <td><span class="badge ${b.reportsReleased ? "badge-info" : "badge-warn"}">${b.reportsReleased ? "🔓 已釋出報告" : "🔒 課前暫鎖中"}</span></td>
+        <td>${cnt} 人</td>
+        <td>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn ${b.reportsReleased ? "btn-secondary" : "btn-primary"} btn-sm" type="button" onclick="toggleBatchRelease('${escapeHtml(b.code)}')">${b.reportsReleased ? "暫鎖報告" : "🔓 現場解鎖報告"}</button>
+            <button class="btn btn-secondary btn-sm" type="button" onclick="toggleBatchActive('${escapeHtml(b.code)}')">${b.isActive ? "停止填寫" : "重開填寫"}</button>
+            <button class="btn btn-secondary btn-sm" type="button" onclick="copyBatchInvite('${escapeHtml(b.code)}')">複製連結</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join("");
+  }
+
+  window.toggleBatchRelease = async function (code) {
+    const b = state.batches.find(x => x.code === code);
+    if (!b) return;
+    try {
+      await Api.adminUpsertBatch(b.code, b.title, b.isActive, !b.reportsReleased);
+      await refreshDashboard();
+      showToast(!b.reportsReleased ? `🔓 場次 ${b.code} 報告已解鎖！參加者刷新即可查看` : `🔒 場次 ${b.code} 已切回課前暫鎖模式`);
+    } catch (e) { showToast("更新失敗：" + e.message); }
+  };
+
+  window.toggleBatchActive = async function (code) {
+    const b = state.batches.find(x => x.code === code);
+    if (!b) return;
+    try {
+      await Api.adminUpsertBatch(b.code, b.title, !b.isActive, b.reportsReleased);
+      await refreshDashboard();
+      showToast(`場次 ${b.code} 已${!b.isActive ? "重開填寫" : "停止填寫"}`);
+    } catch (e) { showToast("更新失敗：" + e.message); }
+  };
+
+  window.copyBatchInvite = async function (code) {
+    const url = new URL(`index.html?batch=${encodeURIComponent(code)}`, location.href).href;
+    try { await navigator.clipboard.writeText(url); showToast(`已複製 ${code} 參加者邀請連結`); }
+    catch { prompt("請複製邀請連結：", url); }
+  };
+
+  /* ---- Diagnostics (Read-Only Sample-Gated) ---- */
+  function calcPearson(xs, ys) {
+    const n = xs.length;
+    if (n < 3) return null;
+    const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+    let num = 0, dx2 = 0, dy2 = 0;
+    for (let i = 0; i < n; i++) { const dx = xs[i] - mx, dy = ys[i] - my; num += dx * dy; dx2 += dx * dx; dy2 += dy * dy; }
+    const denom = Math.sqrt(dx2 * dy2);
+    return denom < 1e-9 ? 0 : num / denom;
+  }
+  function calcVarSample(arr) {
+    if (arr.length < 2) return 0;
+    const m = arr.reduce((a, b) => a + b, 0) / arr.length;
+    return arr.reduce((acc, v) => acc + Math.pow(v - m, 2), 0) / (arr.length - 1);
+  }
+  function calcAlpha(cols) {
+    const k = cols.length, n = cols[0] ? cols[0].length : 0;
+    if (k < 2 || n < 3) return null;
+    const sumV = cols.map(c => calcVarSample(c)).reduce((a, b) => a + b, 0);
+    const tots = Array.from({ length: n }, (_, i) => cols.reduce((s, c) => s + c[i], 0));
+    const totV = calcVarSample(tots);
+    return totV < 1e-9 ? 0 : (k / (k - 1)) * (1 - sumV / totV);
+  }
+
+  function renderDiagnostics() {
+    document.getElementById("diagVersionPill").textContent = `現行題庫版本：${QUESTIONNAIRE_VERSION}`;
+    const realAll = state.allRecords.filter(r => !r.isDemo);
+    const realCur = realAll.filter(r =>
+      (r.questionnaireVersion || (isLegacyV2Answers(r.rawAnswers) ? "v2.0" : QUESTIONNAIRE_VERSION)) === QUESTIONNAIRE_VERSION &&
+      r.rawAnswers && r.rawAnswers[QUESTIONS[0].id] != null
+    );
+    const otherVerCnt = realAll.length - realCur.length;
+    const n = realCur.length;
+
+    const trigCnt = realCur.filter(r => r.triggeredTieBreaker).length;
+    const trigPct = n > 0 ? Math.round((trigCnt / n) * 100) : 0;
+    const extraFreq = {};
+    realCur.forEach(r => ((r.adaptiveMeta && r.adaptiveMeta.extraOctants) || []).forEach(o => extraFreq[o] = (extraFreq[o] || 0) + 1));
+    const topRescued = Object.entries(extraFreq).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([o, c]) => `${o}(${c})`).join("、") || "暫無";
+
+    const banner = document.getElementById("diagGateBanner");
+    const quantWrap = document.getElementById("diagQuantWrap");
+    if (n < MC.DIAGNOSTICS_UNLOCK_N) {
+      banner.style.background = "#EFF6FF"; banner.style.border = "1.5px solid #93C5FD"; banner.style.color = "#1E3A8A";
+      banner.innerHTML = `<strong>樣本量保護鎖生效（現行版本 ${QUESTIONNAIRE_VERSION} 真實樣本：${n} 人${otherVerCnt ? `；已隔離其他版本 ${otherVerCnt} 人` : ""}）</strong><br>
+        累積至 <strong>n ≥ ${MC.DIAGNOSTICS_UNLOCK_N}</strong> 開放早期趨勢檢視，<strong>n ≥ ${MC.DIAGNOSTICS_FULL_N}–100</strong> 才建議人工修訂新版本。`;
+      quantWrap.classList.add("hidden");
+    } else if (n < MC.DIAGNOSTICS_FULL_N) {
+      banner.style.background = "#FEF3C7"; banner.style.border = "1.5px solid #F59E0B"; banner.style.color = "#78350F";
+      banner.innerHTML = `<strong>早期趨勢參考模式（${QUESTIONNAIRE_VERSION} 真實樣本：${n} 人）</strong><br>已解鎖方向性紅旗檢視，建議累積至 <strong>n ≥ ${MC.DIAGNOSTICS_FULL_N}</strong> 後再透過 <code>config.js</code> 發布修訂版。`;
+      quantWrap.classList.remove("hidden");
+    } else {
+      banner.style.background = "#E6F7F0"; banner.style.border = "1.5px solid #008955"; banner.style.color = "#005C39";
+      banner.innerHTML = `<strong>信效度檢視就緒（${QUESTIONNAIRE_VERSION} 真實樣本：${n} 人）</strong><br>純唯讀診斷，所有修訂需由人工審查並升級版本號。`;
+      quantWrap.classList.remove("hidden");
+    }
+
+    let totYes = 0, totMarks = 0;
+    realAll.forEach(r => Object.values((r.notes && r.notes.marks) || {}).forEach(v => {
+      if (v === "yes") { totYes++; totMarks++; } else if (v === "no" || v === "unsure") totMarks++;
+    }));
+
+    document.getElementById("diagKpiGrid").innerHTML = `
+      <div class="diag-kpi"><div class="kpi-lbl">真實 ${QUESTIONNAIRE_VERSION} 樣本數</div><div class="kpi-val">${n}</div><div class="kpi-sub">${otherVerCnt ? `已隔離其他版本：${otherVerCnt} 人` : "32 基礎題標準版本"}</div></div>
+      <div class="diag-kpi"><div class="kpi-lbl">Stage 2 校準觸發率</div><div class="kpi-val">${n > 0 ? trigPct + "%" : "—"}</div><div class="kpi-sub">建議健康區間：15%–35%</div></div>
+      <div class="diag-kpi"><div class="kpi-lbl">最常觸發補題維度</div><div class="kpi-val" style="font-size:1.15rem;">${topRescued}</div><div class="kpi-sub">反映作答分歧集中處</div></div>
+      <div class="diag-kpi"><div class="kpi-lbl">整體段落「✓ 似我」率</div><div class="kpi-val">${totMarks > 0 ? Math.round((totYes / totMarks) * 100) + "%" : "—"}</div><div class="kpi-sub">共收集 ${totMarks} 個標記</div></div>
+    `;
+
+    if (n >= MC.DIAGNOSTICS_UNLOCK_N) {
+      const octCols = {};
+      document.getElementById("diagAlphaBody").innerHTML = OCTANTS.map(o => {
+        const qs = QUESTIONS.filter(q => q.octant === o.id);
+        const cols = qs.map(q => realCur.map(r => Number(r.rawAnswers[q.id] || 3)));
+        const alpha = calcAlpha(cols);
+        const means = realCur.map((_, idx) => cols.reduce((s, c) => s + c[idx], 0) / cols.length);
+        octCols[o.id] = means;
+        const gm = means.reduce((a, b) => a + b, 0) / n, gsd = Math.sqrt(calcVarSample(means));
+        let weak = { id: qs[0].id, text: qs[0].text, r: 99 };
+        qs.forEach((q, qi) => {
+          const rest = realCur.map((_, idx) => cols.reduce((s, c, cj) => cj === qi ? s : s + c[idx], 0));
+          const rit = calcPearson(cols[qi], rest);
+          if (rit !== null && rit < weak.r) weak = { id: q.id, text: q.text, r: rit };
+        });
+        let badge = `<span class="badge badge-D">良好</span>`;
+        if (alpha < 0.60) badge = `<span class="badge badge-warn">偏低 (&lt;.60)</span>`;
+        else if (alpha < 0.70) badge = `<span class="badge badge-warn">需觀察</span>`;
+        else if (alpha < 0.80) badge = `<span class="badge badge-info">可接受</span>`;
+        const wHtml = weak.r < 0.25 ? `<span style="color:#DC2626;font-weight:700;">⚠ ${weak.id} (r=${weak.r.toFixed(2)})</span>` : `${weak.id} (r=${weak.r.toFixed(2)})`;
+        return `<tr><td><strong>${o.id}</strong> · ${o.priorityZh}</td><td><strong>${alpha !== null ? alpha.toFixed(2) : "—"}</strong></td><td>${badge}</td><td>${gm.toFixed(2)} / ${gsd.toFixed(2)}</td><td style="font-size:0.82rem;">${wHtml}<div style="color:var(--text-muted);">${escapeHtml(weak.text.slice(0, 26))}…</div></td></tr>`;
+      }).join("");
+
+      const ord = ["DI", "I", "IS", "S", "SC", "C", "CD", "D"];
+      let ch = `<table class="corr-table"><thead><tr><th></th>${ord.map(id => `<th>${id}</th>`).join("")}</tr></thead><tbody>`;
+      ord.forEach((rId, ri) => {
+        ch += `<tr><th>${rId}</th>`;
+        ord.forEach((cId, ci) => {
+          if (ri === ci) ch += `<td class="corr-diag">—</td>`;
+          else if (ci > ri) ch += `<td style="color:#CBD5E1;">·</td>`;
+          else {
+            const rv = calcPearson(octCols[rId], octCols[cId]);
+            const cls = rv >= 0.20 ? "corr-pos" : (rv <= -0.25 ? "corr-neg" : "");
+            ch += `<td class="${cls}">${rv !== null ? rv.toFixed(2) : "—"}</td>`;
+          }
+        });
+        ch += `</tr>`;
+      });
+      document.getElementById("diagCorrMatrixHolder").innerHTML = ch + `</tbody></table>`;
+    }
+
+    const byStyle = {};
+    realAll.forEach(r => {
+      const vals = Object.values((r.notes && r.notes.marks) || {}).filter(v => v === "yes" || v === "no" || v === "unsure");
+      if (vals.length === 0) return;
+      const sc = r.result.styleCode;
+      if (!byStyle[sc]) byStyle[sc] = { pax: 0, yes: 0, unsure: 0, no: 0 };
+      byStyle[sc].pax++; vals.forEach(v => byStyle[sc][v]++);
+    });
+    const keys = Object.keys(byStyle);
+    document.getElementById("diagFaceValidityBody").innerHTML = keys.length === 0
+      ? `<tr><td colspan="6" style="text-align:center; padding:18px; color:var(--text-muted);">暫未有參加者進行段落標記。</td></tr>`
+      : keys.map(sc => {
+          const d = byStyle[sc], tot = d.yes + d.unsure + d.no, q = (REGIONS.find(x => x.code === sc) || { quad: "C" }).quad;
+          return `<tr><td><span class="badge badge-${q}">${sc}</span></td><td>${d.pax} 人</td><td style="color:#166534;font-weight:700;">${d.yes}</td><td style="color:#92400E;font-weight:700;">${d.unsure}</td><td style="color:#991B1B;font-weight:700;">${d.no}</td><td><strong>${Math.round((d.yes / tot) * 100)}%</strong></td></tr>`;
+        }).join("");
+  }
+
+  /* ---- Sandbox ---- */
+  function renderSandbox() {
+    const box = document.getElementById("sandboxSliders");
+    box.innerHTML = OCTANTS.map(o => `
+      <div class="sb-item">
+        <label for="sb_${o.id}"><span>${o.id} · ${o.priorityZh}</span><span id="sbv_${o.id}">${state.sandboxScores[o.id].toFixed(1)}</span></label>
+        <input type="range" id="sb_${o.id}" min="1" max="5" step="0.1" value="${state.sandboxScores[o.id]}">
+      </div>
+    `).join("");
+    box.querySelectorAll("input[type='range']").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const id = inp.id.replace("sb_", "");
+        state.sandboxScores[id] = Number(inp.value);
+        document.getElementById(`sbv_${id}`).textContent = Number(inp.value).toFixed(1);
+        updateSandboxPreview();
+      });
+    });
+    updateSandboxPreview();
+  }
+
+  function updateSandboxPreview() {
+    const res = computeFromOctantMeans(state.sandboxScores);
+    document.getElementById("sandboxSvgHolder").innerHTML = renderShadingMapSVG(res, "sbPreview");
+    const coreStr = res.corePriorities.map(id => OCTANTS.find(o => o.id === id).priorityZh).join("、");
+    const extraStr = res.extraPriorities.length ? res.extraPriorities.map(id => OCTANTS.find(o => o.id === id).priorityZh).join("、") : "無";
+    document.getElementById("sandboxReadout").innerHTML = `
+      <strong>即時結果：</strong>${res.styleCode} 型（角度 ${res.angle}° · 半徑 ${res.radius} · ${res.inclinationZh}）<br>
+      <strong>核心實色（3 項）：</strong>${coreStr} ｜ <strong>額外直紋：</strong>${extraStr}
+      ${res.isBorderline ? `<br><span style="color:#B45309;font-weight:700;">⚠ 貼近 ${res.neighborStyle} 邊界</span>` : ""}
+    `;
+  }
+
+  function renderConfigAudit() {
+    const descriptions = {
+      SD_THRESHOLD_DEFAULT: "非 D 軸觸發針對性補題的作答標準差門檻",
+      SD_THRESHOLD_D: "D 軸觸發針對性補題的作答標準差門檻（加嚴保護）",
+      MAX_RESCUE_OCTANTS: "單次 Stage 2 最多針對補題的維度數（每維度補 2 題）",
+      TIE_Z_DIFF_THRESHOLD: "最高與次高量表 Z 分差低於此值時觸發拉桿平手校準",
+      TIGHT_BORDER_TRIGGER_DEG: "距離 30° 風格分界線此度數內觸發鄰近拉桿校準",
+      NEAR_CENTER_TRIGGER_RADIUS: "正規化半徑低於此值時觸發對軸拉桿校準",
+      MAX_CONTINUUM_SLIDERS: "Stage 2 最多呈現的拉桿比較題數",
+      CONTINUUM_NUDGE_WEIGHT: "每格拉桿（-2..+2）對目標量表均分的微調權重",
+      RADIUS_NORM_DIVISOR: "8 軸向量長度正規化除數（控制圓點離心比例）",
+      INCLINATION_SLIGHT_MAX: "溫和傾向（Slight）最大半徑上限",
+      INCLINATION_STRONG_MIN: "強烈傾向（Strong）最小半徑下限",
+      BORDERLINE_NOTICE_DEG: "報告顯示「貼近邊界提示」的角度門檻",
+      EXTRA_PRIORITY_MIN_Z: "觸發直紋額外優先事項的最低個人 Z 分數",
+      EXTRA_PRIORITY_MIN_MEAN: "觸發直紋額外優先事項的最低原始均分（1–5）",
+      MAX_EXTRA_PRIORITIES: "最多顯示的直紋額外優先事項數目",
+      DIAGNOSTICS_UNLOCK_N: "解鎖早期方向性信效度檢視的最低真實樣本數",
+      DIAGNOSTICS_FULL_N: "建議作為修訂題庫依據的最低真實樣本數"
+    };
+    document.getElementById("configAuditBody").innerHTML = Object.entries(MC).map(([k, v]) => `
+      <tr><td><code>${escapeHtml(k)}</code></td><td><strong>${escapeHtml(v)}</strong></td><td style="font-size:0.86rem; color:var(--text-secondary);">${descriptions[k] || ""}</td></tr>
+    `).join("");
+  }
+
+  function seedDemoInMemory() {
+    const targetSess = state.selectedSession === "ALL" ? (state.batches[0]?.code || "DEMO-2026") : state.selectedSession;
+    const presets = [
+      { name: "Sam (示範)",    scores: { DI: 2.9, I: 4.3, IS: 2.4, S: 2.5, SC: 4.2, C: 4.7, CD: 4.3, D: 4.5 }, tb: false },
+      { name: "Jamie (示範)",  scores: { DI: 2.8, I: 4.1, IS: 4.5, S: 4.4, SC: 3.6, C: 2.7, CD: 2.1, D: 2.3 }, tb: false },
+      { name: "Chris (示範)",  scores: { DI: 4.4, I: 4.5, IS: 3.9, S: 2.8, SC: 2.1, C: 2.3, CD: 2.9, D: 4.1 }, tb: true },
+      { name: "Alex (示範)",   scores: { DI: 3.3, I: 3.4, IS: 3.5, S: 3.6, SC: 3.3, C: 3.1, CD: 2.9, D: 3.0 }, tb: true },
+      { name: "Taylor (示範)", scores: { DI: 2.1, I: 2.5, IS: 3.8, S: 4.6, SC: 4.5, C: 3.9, CD: 2.4, D: 2.0 }, tb: false },
+      { name: "Jordan (示範)", scores: { DI: 4.2, I: 2.4, IS: 2.0, S: 1.9, SC: 2.6, C: 4.1, CD: 4.6, D: 4.8 }, tb: false }
+    ];
+    presets.forEach(p => {
+      const rawAnswers = {};
+      QUESTIONS.forEach(q => { rawAnswers[q.id] = Math.max(1, Math.min(5, Math.round(p.scores[q.octant]))); });
+      state.allRecords.unshift({
+        id: uuidv4(), token: uuidv4(), questionnaireVersion: QUESTIONNAIRE_VERSION, sessionCode: targetSess, name: p.name, isDemo: true,
+        createdAt: new Date().toISOString(), rawAnswers, extraAnswers: {}, tieBreakerAnswers: {}, triggeredTieBreaker: p.tb,
+        adaptiveMeta: { triggered: p.tb, extraOctants: p.tb ? ["D"] : [], sliderIds: [] },
+        result: computeFromOctantMeans(p.scores, {}, p.tb ? ["D"] : []),
+        notes: { marks: { 0: "yes", 6: "yes" }, underlines: [], examples: {} }
+      });
+    });
+    state.includeDemo = true;
+    state.selectedSession = targetSess;
+    refreshDashboard();
+    showToast("已載入 6 人示範預覽（僅存於記憶體，絕不寫入資料庫）");
+  }
+
+  function updateProjection() {
+    const recs = state._latestGroupRecords || [];
+    const lbl = state.selectedSession === "ALL" ? "全部場次" : state.selectedSession;
+    document.getElementById("projTitle").textContent = `團隊風格地圖 — ${lbl}（共 ${recs.length} 人）`;
+    document.getElementById("btnToggleAnon").textContent = state.projAnon ? "切換為顯示稱呼" : "切換為匿名代號 (P1, P2...)";
+    document.getElementById("projMapHolder").innerHTML = renderTeamMapSVG(recs, state.projAnon);
+    document.getElementById("projHeatHolder").innerHTML = state._latestHeatHtml || "";
+    document.getElementById("projPrompts").innerHTML = (state._latestPrompts || []).map(p => `<li style="margin-bottom:8px;">${escapeHtml(p)}</li>`).join("");
+  }
+
+  document.addEventListener("DOMContentLoaded", async () => {
+    // Check existing authenticated session
+    if (Api.isCloudEnabled()) {
+      const token = await Auth.getValidToken();
+      if (token) { showDashboardScreen(); await refreshDashboard(); }
+      else showAuthScreen();
+    } else {
+      showAuthScreen();
+    }
+
+    // Login form
+    document.getElementById("formTrainerLogin").addEventListener("submit", async e => {
+      e.preventDefault();
+      const email = document.getElementById("inpEmail").value.trim();
+      const pwd = document.getElementById("inpPassword").value;
+      const errEl = document.getElementById("authErrorMsg");
+      const btn = document.getElementById("btnLoginSubmit");
+      errEl.textContent = ""; btn.disabled = true;
+      try {
+        await Auth.signIn(email, pwd);
+        document.getElementById("inpPassword").value = "";
+        showDashboardScreen();
+        await refreshDashboard();
+        showToast("導師登入成功");
+      } catch (err) {
+        errEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("btnEnterLocalMode").addEventListener("click", async () => {
+      state.localPreviewActive = true;
+      showDashboardScreen();
+      await refreshDashboard();
+    });
+
+    document.getElementById("btnAdminSync").addEventListener("click", async () => { await refreshDashboard(); showToast("已更新最新資料"); });
+    document.getElementById("btnAdminLogout").addEventListener("click", async () => {
+      await Auth.signOut();
+      state.allRecords = []; state.localPreviewActive = false;
+      showAuthScreen();
+      showToast("已安全登出");
+    });
+
+    document.getElementById("adminSessionFilter").addEventListener("change", e => {
+      state.selectedSession = e.target.value;
+      const f = getFilteredRecords();
+      renderRoster(f); renderGroupReport(f);
+    });
+
+    const syncDemo = (checked) => {
+      state.includeDemo = checked;
+      document.getElementById("chkIncludeDemo").checked = checked;
+      document.getElementById("chkGroupIncludeDemo").checked = checked;
+      const f = getFilteredRecords();
+      renderRoster(f); renderGroupReport(f);
+    };
+    document.getElementById("chkIncludeDemo").addEventListener("change", e => syncDemo(e.target.checked));
+    document.getElementById("chkGroupIncludeDemo").addEventListener("change", e => syncDemo(e.target.checked));
+
+    document.querySelectorAll("#viewDashboard .tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        ["adminTabRoster", "adminTabGroup", "adminTabBatches", "adminTabDiagnostics", "adminTabSandbox", "adminTabConfig"].forEach(id => {
+          document.getElementById(id).classList.toggle("hidden", id !== btn.dataset.admintab);
+        });
+        document.querySelectorAll("#viewDashboard .tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+      });
+    });
+
+    document.getElementById("btnAddBatch").addEventListener("click", async () => {
+      const code = document.getElementById("newBatchCode").value.trim().toUpperCase();
+      const title = document.getElementById("newBatchTitle").value.trim() || code;
+      const rel = document.getElementById("newBatchRelease").value === "true";
+      if (!code) { showToast("請輸入場次代碼"); return; }
+      try {
+        await Api.adminUpsertBatch(code, title, true, rel);
+        document.getElementById("newBatchCode").value = "";
+        document.getElementById("newBatchTitle").value = "";
+        state.selectedSession = code;
+        await refreshDashboard();
+        showToast(`已新增場次 ${code}（${rel ? "即時顯示報告" : "課前暫鎖報告"}）`);
+      } catch (e) { showToast("新增失敗：" + e.message); }
+    });
+
+    document.getElementById("btnCopyInviteLink").addEventListener("click", () => {
+      const sess = state.selectedSession === "ALL" ? (state.batches[0]?.code || "DEMO-2026") : state.selectedSession;
+      copyBatchInvite(sess);
+    });
+
+    document.getElementById("btnImportJsonTrigger").addEventListener("click", () => document.getElementById("inputImportJson").click());
+    document.getElementById("inputImportJson").addEventListener("change", async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const obj = JSON.parse(await file.text());
+        if (!obj.result || !obj.name) throw new Error("格式無效");
+        if (!obj.id) obj.id = uuidv4();
+        obj.isDemo = false;
+        if (state.selectedSession !== "ALL") obj.sessionCode = state.selectedSession;
+        await Api.adminImportRecord(obj);
+        await refreshDashboard();
+        showToast(`已匯入 ${obj.name} 的報告`);
+      } catch (err) { showToast("匯入失敗：" + err.message); }
+      e.target.value = "";
+    });
+
+    document.getElementById("btnSeedDemoTeam").addEventListener("click", seedDemoInMemory);
+    document.getElementById("btnSeedDemoTeam2").addEventListener("click", seedDemoInMemory);
+
+    document.getElementById("btnClearSession").addEventListener("click", async () => {
+      const sess = state.selectedSession;
+      if (!confirm(`確定要清空「${sess === "ALL" ? "全部場次" : sess}」的數據嗎？此動作無法還原。`)) return;
+      try {
+        await Api.adminDeleteSessionData(sess);
+        state.allRecords = sess === "ALL" ? [] : state.allRecords.filter(r => r.sessionCode !== sess);
+        await refreshDashboard();
+        showToast("已清空所選場次數據");
+      } catch (e) { showToast("清空失敗：" + e.message); }
+    });
+
+    document.getElementById("btnExportCsv").addEventListener("click", () => {
+      const rows = getFilteredRecords();
+      if (rows.length === 0) { showToast("沒有可匯出的數據"); return; }
+      const header = ["Name", "Batch", "Version", "Date", "Style", "Quadrant", "Angle", "Radius", "Inclination", "Borderline", "AdaptiveTriggered", "RescuedOctants", "CorePriorities", "ExtraPriorities", "IsDemo"];
+      const lines = [header.join(",")].concat(rows.map(rec => {
+        const r = rec.result;
+        const ver = rec.questionnaireVersion || (isLegacyV2Answers(rec.rawAnswers) ? "v2.0" : QUESTIONNAIRE_VERSION);
+        const resOcts = (rec.adaptiveMeta && rec.adaptiveMeta.extraOctants) ? rec.adaptiveMeta.extraOctants.join(";") : "";
+        return [
+          `"${rec.name.replace(/"/g, '""')}"`, rec.sessionCode, ver, rec.createdAt,
+          r.styleCode, r.quad, r.angle, r.radius, r.inclination,
+          r.isBorderline, rec.triggeredTieBreaker, `"${resOcts}"`,
+          `"${r.corePriorities.join(";")}"`, `"${r.extraPriorities.join(";")}"`, Boolean(rec.isDemo)
+        ].join(",");
+      }));
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.download = `WorkStyle_Export_${state.selectedSession}.csv`;
+      a.href = URL.createObjectURL(blob); a.click();
+      showToast("已匯出 CSV 數據檔");
+    });
+
+    document.getElementById("btnOpenProjection").addEventListener("click", () => {
+      if (!(state._latestGroupRecords && state._latestGroupRecords.length)) { showToast("沒有可投屏的數據"); return; }
+      state.projAnon = false; updateProjection();
+      document.getElementById("projectionOverlay").classList.add("open");
+    });
+    document.getElementById("btnCloseProjection").addEventListener("click", () => document.getElementById("projectionOverlay").classList.remove("open"));
+    document.getElementById("btnToggleAnon").addEventListener("click", () => { state.projAnon = !state.projAnon; updateProjection(); });
+    document.getElementById("btnDownloadTeamPng").addEventListener("click", () => {
+      downloadSvgAsPng(document.getElementById("groupTeamMapHolder").innerHTML, `WorkStyle_TeamMap_${state.selectedSession}.png`, `團隊風格分佈地圖 (${state.selectedSession})`);
+    });
+    document.getElementById("btnPrintGroupReport").addEventListener("click", () => window.print());
+
+    document.getElementById("btnSbPresetCExtra").addEventListener("click", () => { state.sandboxScores = { DI: 2.8, I: 4.4, IS: 2.3, S: 2.5, SC: 4.2, C: 4.7, CD: 4.3, D: 4.5 }; renderSandbox(); });
+    document.getElementById("btnSbPresetBorder").addEventListener("click", () => { state.sandboxScores = { DI: 2.5, I: 3.9, IS: 4.6, S: 4.0, SC: 2.6, C: 1.9, CD: 1.6, D: 2.1 }; renderSandbox(); });
+    document.getElementById("btnSbPresetCenter").addEventListener("click", () => { state.sandboxScores = { DI: 3.2, I: 3.4, IS: 3.5, S: 3.6, SC: 3.3, C: 3.1, CD: 3.0, D: 3.1 }; renderSandbox(); });
+
+    document.addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("projectionOverlay").classList.remove("open"); });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WorkStyle Compass — 個人職場風格報告</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Trainer preview top strip (only shown when opened via admin.html handoff) -->
+<div id="trainerPreviewBanner" class="trainer-banner no-print hidden">
+  <div class="trainer-banner-inner">
+    <span><strong>導師檢視模式：</strong>你正在以導師身份查閱此參加者報告（不會存入參加者本機清單）。</span>
+    <a class="btn btn-secondary btn-sm" href="admin.html">← 返回導師後台</a>
+  </div>
+</div>
+
+<header class="topbar no-print">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html" style="text-decoration:none;" aria-label="返回評估頁">
+      <span class="brand-badge" aria-hidden="true"></span>
+      <span>
+        WorkStyle Compass
+        <span class="brand-sub">個人職場風格報告與協作指南</span>
+      </span>
+    </a>
+    <div class="top-actions">
+      <button class="btn btn-secondary btn-sm" id="btnOpenHistory" type="button">我的紀錄</button>
+      <a class="btn btn-secondary btn-sm" href="index.html">進行新評估</a>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- LOADING STATE -->
+  <section id="viewLoading" class="card intake-shell" style="text-align:center; padding:40px 24px;">
+    <p style="margin:0; font-weight:700; color:var(--text-secondary);">正在安全載入你的個人報告…</p>
+  </section>
+
+  <!-- HELD (PRE-WORKSHOP LOCKED) STATE -->
+  <section id="viewHeld" class="hidden intake-shell">
+    <div class="card hold-card">
+      <div class="hold-icon" aria-hidden="true">🔒</div>
+      <span class="badge badge-warn" id="heldBatchBadge">報告待工作坊現場解鎖</span>
+      <h1 class="card-title" style="margin-top:12px;" id="heldTitle">你的報告已準備就緒</h1>
+      <p style="max-width:520px; margin:0 auto 20px; color:var(--text-secondary);">
+        導師現正為此場次啟用「課前暫鎖模式」，以確保大家在工作坊現場一起拆解報告。當導師宣布解鎖後，按下方按鈕即可即時展開完整報告。
+      </p>
+      <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-primary" id="btnRecheckRelease" type="button">重新檢查是否已解鎖</button>
+        <a class="btn btn-secondary" href="index.html">返回評估頁</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- EMPTY / NOT FOUND STATE -->
+  <section id="viewEmpty" class="hidden intake-shell">
+    <div class="card" style="text-align:center; padding:32px 24px;">
+      <h1 class="card-title">未找到對應的個人報告</h1>
+      <p class="card-subtitle" id="emptyReasonText">
+        為保障私隱，個人報告只能透過你的專屬報告連結或原填答裝置查閱。請從下方選擇此裝置的紀錄，或重新進行評估。
+      </p>
+      <div id="emptyLocalList" style="text-align:left; max-width:480px; margin:0 auto 18px;"></div>
+      <a class="btn btn-primary" href="index.html">前往開始評估 →</a>
+    </div>
+  </section>
+
+  <!-- FULL 7-TAB PERSONAL REPORT -->
+  <section id="viewReport" class="hidden">
+    <div class="card" id="reportHeaderCard">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">
+        <div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;" id="reportHeaderBadges"></div>
+          <h1 class="card-title" id="reportMainTitle" style="font-size:1.52rem; margin-bottom:4px;">個人職場風格報告</h1>
+          <p style="margin:0; color:var(--text-secondary); font-size:0.92rem;" id="reportMetaLine"></p>
+        </div>
+        <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" id="btnCopyBookmark" type="button">複製我的專屬連結</button>
+          <button class="btn btn-secondary btn-sm" id="btnShareLink" type="button">分享報告</button>
+          <button class="btn btn-secondary btn-sm" id="btnExportJson" type="button">備份 (.json)</button>
+          <button class="btn btn-primary btn-sm" id="btnPrintReport" type="button">匯出 / 列印 PDF</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-bar no-print" role="tablist" aria-label="個人報告章節">
+      <button class="tab-btn active" role="tab" data-tab="tabOverview" type="button">1. 基石與全景</button>
+      <button class="tab-btn" role="tab" data-tab="tabMaps" type="button">2. 圓點與陰影圖</button>
+      <button class="tab-btn" role="tab" data-tab="tabProfile" type="button">3. 風格故事與標記</button>
+      <button class="tab-btn" role="tab" data-tab="tabMotivators" type="button">4. 動力與壓力源</button>
+      <button class="tab-btn" role="tab" data-tab="tabConnect" type="button">5. 跨風格協作指南</button>
+      <button class="tab-btn" role="tab" data-tab="tabAction" type="button">6. 行動方案與分享</button>
+      <button class="tab-btn" role="tab" data-tab="tabIndex" type="button">7. 12 風格速查庫</button>
+    </div>
+
+    <!-- TAB 1: Cornerstone Principles + 4-Style Overview Matrix -->
+    <div id="tabOverview" class="print-section">
+      <div class="card">
+        <h2 class="card-title">解讀基石原則（Cornerstone Principles）</h2>
+        <p class="card-subtitle">在細看個人分析之前，請先掌握這 4 項核心共識——本報告旨在促進理解與協作，絕非用來為人貼標籤。</p>
+        <div class="grid-2" style="margin-bottom:20px;">
+          <div class="para-item" style="margin:0; border-left-color:var(--primary);">
+            <strong>1. 所有風格同等寶貴</strong><br>
+            <span style="font-size:0.9rem; color:var(--text-secondary);">D、I、S、C 四種風格及 8 大優先事項皆具獨特貢獻，每個人本質上都是四種風格的混合體。</span>
+          </div>
+          <div class="para-item" style="margin:0; border-left-color:var(--primary);">
+            <strong>2. 受多重因素塑造</strong><br>
+            <span style="font-size:0.9rem; color:var(--text-secondary);">工作表現亦受人生經歷、專業訓練、崗位角色與成熟度影響，風格傾向並非一成不變的限制。</span>
+          </div>
+          <div class="para-item" style="margin:0; border-left-color:var(--primary);">
+            <strong>3. 自我覺察是起點</strong><br>
+            <span style="font-size:0.9rem; color:var(--text-secondary);">看清自己最自然省力的工作節奏與潛在盲點，是提升職場溝通效能的第一步。</span>
+          </div>
+          <div class="para-item" style="margin:0; border-left-color:var(--primary);">
+            <strong>4. 理解差異、建立互信</strong><br>
+            <span style="font-size:0.9rem; color:var(--text-secondary);">讀懂同事背後重視的優先次序，能將職場摩擦轉化為互補合作的優勢。</span>
+          </div>
+        </div>
+
+        <h3 style="margin:22px 0 8px; font-size:1.15rem;">四大基礎風格全景矩陣（D · I · S · C Overview）</h3>
+        <div class="axis-strip">
+          <span>⬆ 上半圓（D / I）：<strong>快節奏 · 主動推進 · 果敢直覺</strong></span>
+          <span>⬇ 下半圓（C / S）：<strong>穩節奏 · 深思熟慮 · 審慎有序</strong></span>
+        </div>
+        <div class="overview-matrix" id="fourStyleMatrix"></div>
+        <div class="axis-strip">
+          <span>⬅ 左半圓（D / C）：<strong>事理導向 · 質疑驗證 · 客觀獨立</strong></span>
+          <span>➡ 右半圓（I / S）：<strong>人際導向 · 包容接納 · 溫暖協作</strong></span>
+        </div>
+
+        <div class="page-nav-footer no-print">
+          <span></span>
+          <button class="btn btn-primary btn-sm" type="button" onclick="switchReportTab('tabMaps')">下一章：圓點與陰影圖 →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: Dot Placement, Inclination & Dynamic Shading -->
+    <div id="tabMaps" class="print-section print-break hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h2 class="card-title" style="margin-bottom:2px;">你的風格定位與優先事項陰影圖</h2>
+            <p style="margin:0; font-size:0.9rem; color:var(--text-secondary);">由 8 條獨立量表向量合力計算，呈現 12 區落點、傾向強度及 8 大優先事項能量分佈。</p>
+          </div>
+          <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" id="btnDownloadShadingPng" type="button">下載陰影圖 (PNG)</button>
+            <button class="btn btn-secondary btn-sm" id="btnDownloadDotPng" type="button">下載圓點圖 (PNG)</button>
+          </div>
+        </div>
+
+        <div class="maps-grid">
+          <div class="map-panel">
+            <h3>12 區圓點定位圖（Your Dot）</h3>
+            <p class="map-cap" id="dotMapCaption"></p>
+            <div class="svg-holder" id="dotMapSvgHolder"></div>
+            <div id="borderlineNotice" class="hidden" style="margin-top:12px; padding:10px 12px; border-radius:8px; background:#FEF3C7; border:1px solid #F59E0B; text-align:left; font-size:0.86rem; color:#78350F;"></div>
+          </div>
+          <div class="map-panel">
+            <h3>8 大優先事項陰影圖（Map Shading）</h3>
+            <p class="map-cap">實色＝3 項核心優先事項；直紋＝額外延伸優先事項（黑字為生效項目）</p>
+            <div class="svg-holder" id="shadingMapSvgHolder"></div>
+            <div style="display:flex; justify-content:center; gap:14px; flex-wrap:wrap; margin-top:10px; font-size:0.8rem; color:var(--text-secondary);">
+              <span><strong style="display:inline-block;width:14px;height:14px;background:#334155;vertical-align:-2px;border-radius:3px;margin-right:4px;"></strong>實色：核心 3 項</span>
+              <span><strong style="display:inline-block;width:14px;height:14px;background:repeating-linear-gradient(90deg,#334155 0 2px,#fff 2px 5px);border:1px solid #94A3B8;vertical-align:-2px;border-radius:3px;margin-right:4px;"></strong>直紋：額外延伸項</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:22px; padding-top:18px; border-top:1px solid var(--border-light);">
+          <h3 style="margin:0 0 6px; font-size:1.06rem;">你的傾向強度（Your Inclination）</h3>
+          <p id="inclinationExplain" style="margin:0 0 12px; font-size:0.92rem; color:var(--text-secondary);"></p>
+          <div class="inc-grid" id="inclinationCards"></div>
+        </div>
+
+        <div style="margin-top:22px; padding-top:18px; border-top:1px solid var(--border-light);">
+          <h3 style="margin:0 0 6px; font-size:1.06rem;">塑造你職場體驗的優先事項（Your Priorities）</h3>
+          <p id="shadingNarrative" style="margin:0 0 12px; font-size:0.92rem; color:var(--text-secondary);"></p>
+          <div class="grid-2" id="prioritiesBreakdown"></div>
+        </div>
+
+        <div class="page-nav-footer no-print">
+          <button class="btn btn-secondary btn-sm" type="button" onclick="switchReportTab('tabOverview')">← 上一章</button>
+          <button class="btn btn-primary btn-sm" type="button" onclick="switchReportTab('tabProfile')">下一章：風格故事與標記 →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: Personalized Story & Upgraded ✓/?/✗ UX -->
+    <div id="tabProfile" class="print-section print-break hidden">
+      <div class="card">
+        <h2 class="card-title" id="profileStyleHeading">你的風格故事（閱讀與個人化驗證）</h2>
+        <p class="card-subtitle" style="margin-bottom:14px;">
+          你比任何報告都更了解自己。請逐段閱讀並以 <strong>✓ 似我 / ? 唔確定 / ✗ 唔似</strong> 驗證內容，再<strong>輕點最貼切你的句子劃底線（最多 3 句）</strong>，系統會自動同步至「行動方案與分享」頁。
+        </p>
+
+        <div class="mark-summary-bar no-print">
+          <div class="mark-counts" id="markCountsSummary"></div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <span class="badge badge-info" id="underlineCounter">已劃底線：0 / 3 句</span>
+            <button class="btn btn-primary btn-sm" type="button" id="btnJumpToSharing">前往填寫分享例子 →</button>
+          </div>
+        </div>
+
+        <div id="disagreeCoachTip" class="hidden no-print" style="margin-bottom:16px; padding:14px 16px; border-radius:10px; background:#FEF3C7; border:1.5px solid #F59E0B; font-size:0.9rem; color:#78350F;">
+          <strong>覺得部分描述不太似自己？這非常正常！</strong>
+          工作風格同時受崗位要求、人生經驗及「工作面具」影響，而且靠近圓心（Slight）或邊界（Borderline）的同事往往具備高度行為彈性。不妨把不吻合的句子放心打 <code>✗</code>，並留意打 <code>?</code> 的句子，看看是否在不同場合才會出現。
+        </div>
+
+        <div id="profileParagraphs"></div>
+
+        <div class="page-nav-footer no-print">
+          <button class="btn btn-secondary btn-sm" type="button" onclick="switchReportTab('tabMaps')">← 上一章</button>
+          <button class="btn btn-primary btn-sm" type="button" onclick="switchReportTab('tabMotivators')">下一章：動力與壓力源 →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: Tailored Motivators & Stressors -->
+    <div id="tabMotivators" class="print-section print-break hidden">
+      <div class="card">
+        <h2 class="card-title">你的職場動力來源與壓力來源（Motivators &amp; Stressors）</h2>
+        <p class="card-subtitle">根據你的核心風格與延伸優先事項度身整理，助你覺察何時最投入、何時最易消耗能量。</p>
+
+        <div class="grid-2">
+          <div class="ms-card mot">
+            <h3 style="margin:0 0 8px; color:#047857;">甚麼最能激發你的工作動力？</h3>
+            <p id="motIntro" style="margin:0; font-size:0.92rem; color:var(--text-secondary);"></p>
+            <ul class="ms-list" id="motList"></ul>
+          </div>
+          <div class="ms-card str">
+            <h3 style="margin:0 0 8px; color:#B91C1C;">甚麼情境最容易令你感到壓力？</h3>
+            <p id="strIntro" style="margin:0; font-size:0.92rem; color:var(--text-secondary);"></p>
+            <ul class="ms-list" id="strList"></ul>
+          </div>
+        </div>
+
+        <div class="page-nav-footer no-print">
+          <button class="btn btn-secondary btn-sm" type="button" onclick="switchReportTab('tabProfile')">← 上一章</button>
+          <button class="btn btn-primary btn-sm" type="button" onclick="switchReportTab('tabConnect')">下一章：跨風格協作指南 →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: Connecting with Other Styles -->
+    <div id="tabConnect" class="print-section print-break hidden">
+      <div class="card">
+        <h2 class="card-title">跨風格互動解讀與協作指南（Connecting with Other Styles）</h2>
+        <p class="card-subtitle">以下內容已根據<strong>你的個人風格與優先事項</strong>度身定製。點擊下方不同象限，查看互動化學反應、共通點及三大職場實戰策略。</p>
+
+        <div class="quad-switcher no-print" role="tablist" aria-label="選擇互動對象風格">
+          <button type="button" class="qsw-btn active-D" data-targetq="D"><strong>與 D 型同事協作</strong><span>果斷推動 · 結果導向</span></button>
+          <button type="button" class="qsw-btn" data-targetq="I"><strong>與 I 型同事協作</strong><span>熱情感染 · 創意互動</span></button>
+          <button type="button" class="qsw-btn" data-targetq="S"><strong>與 S 型同事協作</strong><span>穩健協作 · 支持和諧</span></button>
+          <button type="button" class="qsw-btn" data-targetq="C"><strong>與 C 型同事協作</strong><span>精準分析 · 邏輯品質</span></button>
+        </div>
+
+        <div id="connectDetailContainer" class="no-print"></div>
+        <div id="connectPrintAllContainer" class="print-only-block"></div>
+
+        <div class="page-nav-footer no-print">
+          <button class="btn btn-secondary btn-sm" type="button" onclick="switchReportTab('tabMotivators')">← 上一章</button>
+          <button class="btn btn-primary btn-sm" type="button" onclick="switchReportTab('tabAction')">下一章：行動方案與分享 →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 6: Action Plan + Sharing Card -->
+    <div id="tabAction" class="print-section print-break hidden">
+      <div class="card">
+        <h2 class="card-title" id="actionPlanTitle">你的三大職場效能提升策略（Taking Action）</h2>
+        <p class="card-subtitle">針對你的風格盲點與日常拉鋸，以下 3 項具體練習能幫助你與各種風格的同事建立更順暢的合作。</p>
+        <div id="actionStrategiesList"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">工作坊小組分享提示卡（Sharing Guide）</h2>
+        <p class="card-subtitle">整合你的風格、劃底線句子與真實例子，方便在培訓分組時交流分享。</p>
+
+        <div id="sharingSummaryBox" style="background:var(--surface-alt); border:1px solid var(--border-light); border-radius:var(--radius-md); padding:16px; margin-bottom:16px;"></div>
+        <div id="sharingExamplesList"></div>
+
+        <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
+          <button class="btn btn-secondary" id="btnCopySharingText" type="button">複製分享文字摘要</button>
+          <button class="btn btn-secondary" id="btnPrintCompact" type="button">列印精簡工作坊版 PDF</button>
+          <button class="btn btn-primary" id="btnPrintFull" type="button">列印完整全冊版 PDF</button>
+        </div>
+
+        <div class="page-nav-footer no-print">
+          <button class="btn btn-secondary btn-sm" type="button" onclick="switchReportTab('tabConnect')">← 上一章</button>
+          <button class="btn btn-primary btn-sm" type="button" onclick="switchReportTab('tabIndex')">下一章：12 風格速查庫 →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 7: 12-Style Personalized Index -->
+    <div id="tabIndex" class="print-section print-break hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h2 class="card-title" style="margin-bottom:4px;">12 種風格個人化速查手冊（Personalized Style Index）</h2>
+            <p class="card-subtitle" style="margin-bottom:0;">當你知道某位同事的風格代碼時，可隨時翻查其目標、壓力反應及<strong>與你個人優先事項的對照提示</strong>。</p>
+          </div>
+          <div class="no-print" style="display:flex; gap:6px; flex-wrap:wrap;" id="indexFilterBtns">
+            <button type="button" class="btn btn-primary btn-sm" data-idxq="ALL">全部 12 種</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-idxq="D">D 群組</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-idxq="I">I 群組</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-idxq="S">S 群組</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-idxq="C">C 群組</button>
+          </div>
+        </div>
+        <div id="styleIndexList"></div>
+
+        <div class="page-nav-footer no-print">
+          <button class="btn btn-secondary btn-sm" type="button" onclick="switchReportTab('tabAction')">← 上一章</button>
+          <button class="btn btn-primary btn-sm" type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})">回到頁頂 ↑</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="disclaimer-footer">
+  WorkStyle Compass（職場風格雷達）· 本工具僅供內部溝通練習與工作坊互動探討，並非正式心理測評或任何商業授權產品。
+</footer>
+
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
+  <div class="modal-box" id="modalContent"></div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="engine.js"></script>
+<script>
+(function () {
+  "use strict";
+  const {
+    QUAD_COLORS, QUAD_OVERVIEW, OCTANTS, STYLE_PROFILES, STYLE_MS, EXTRA_PRIORITY_MS,
+    INTERACTION_MATRIX, ACTION_STRATEGIES, STYLE_INDEX,
+    renderDotMapSVG, renderShadingMapSVG, renderConnectMapSVG, renderMiniInclinationSVG,
+    escapeHtml, showToast, splitSentencesZh, downloadSvgAsPng, encodeShareHash, decodeShareHash, Api
+  } = window.WSC;
+
+  const state = {
+    currentRecord: null,
+    isAdminPreview: false,
+    selectedConnectQuad: "D",
+    selectedIndexQuad: "ALL"
+  };
+
+  function showPageView(viewId) {
+    ["viewLoading", "viewHeld", "viewEmpty", "viewReport"].forEach(id => {
+      document.getElementById(id).classList.toggle("hidden", id !== viewId);
+    });
+  }
+
+  function openModal(html) {
+    document.getElementById("modalContent").innerHTML = html;
+    document.getElementById("modalBackdrop").classList.add("open");
+  }
+  window.closeModal = function () { document.getElementById("modalBackdrop").classList.remove("open"); };
+
+  window.switchReportTab = function (tabId) {
+    ["tabOverview", "tabMaps", "tabProfile", "tabMotivators", "tabConnect", "tabAction", "tabIndex"].forEach(id => {
+      document.getElementById(id).classList.toggle("hidden", id !== tabId);
+    });
+    document.querySelectorAll("#viewReport .tab-btn").forEach(btn => {
+      const active = btn.dataset.tab === tabId;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active);
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  function renderReport(record, adminPreview = false) {
+    state.currentRecord = record;
+    state.isAdminPreview = adminPreview;
+    if (!record.notes) record.notes = { marks: {}, underlines: [], examples: {} };
+    document.getElementById("trainerPreviewBanner").classList.toggle("hidden", !adminPreview);
+    const r = record.result;
+
+    document.title = `${record.name} (${r.styleCode} 型) — WorkStyle Compass`;
+    document.getElementById("reportHeaderBadges").innerHTML = `
+      <span class="badge badge-${r.quad}">你的風格：${r.styleCode} 型</span>
+      <span class="badge badge-info">${r.inclinationZh}</span>
+      <span class="badge badge-neutral">場次：${escapeHtml(record.sessionCode)}</span>
+      ${record.triggeredTieBreaker ? `<span class="badge badge-warn">已通過自適應校準</span>` : ""}
+    `;
+    document.getElementById("reportMainTitle").textContent = `${record.name} 的職場風格報告（${r.styleCode} 型）`;
+    document.getElementById("reportMetaLine").textContent =
+      `${r.styleLabel} · 評估日期：${new Date(record.createdAt).toLocaleString("zh-HK")} · 有效優先事項：${r.activePriorities.length} 項`;
+
+    // Tab 1: Matrix
+    document.getElementById("fourStyleMatrix").innerHTML = ["D", "I", "C", "S"].map(q => {
+      const info = QUAD_OVERVIEW[q], qc = QUAD_COLORS[q];
+      return `<div class="ov-card ov-${q}">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <strong style="color:${qc.dark}; font-size:1.05rem;">${q} — ${qc.name}（${qc.en}）</strong>
+          ${r.quad === q ? `<span class="badge badge-${q}">你的主象限</span>` : ""}
+        </div>
+        <dl class="ov-dl">
+          <div><dt>核心優先事項：</dt><dd>${info.priorities}</dd></div>
+          <div><dt>主要動力：</dt><dd>${info.motivatedBy}</dd></div>
+          <div><dt>核心顧慮：</dt><dd>${info.fears}</dd></div>
+          <div><dt>外在特質：</dt><dd>${info.notice}</dd></div>
+          <div><dt>潛在盲點：</dt><dd>${info.blindSpots}</dd></div>
+        </dl>
+      </div>`;
+    }).join("");
+
+    // Tab 2: Maps
+    document.getElementById("dotMapCaption").textContent = `你的圓點位於 ${r.styleCode} 區（角度 ${r.angle}°），傾向強度為 ${r.inclinationZh}。`;
+    document.getElementById("dotMapSvgHolder").innerHTML = renderDotMapSVG(r);
+    document.getElementById("shadingMapSvgHolder").innerHTML = renderShadingMapSVG(r, "repShd");
+
+    const bNotice = document.getElementById("borderlineNotice");
+    if (r.isBorderline) {
+      bNotice.classList.remove("hidden");
+      bNotice.innerHTML = `<strong>貼近邊界提示（Borderline）：</strong>你的圓點非常靠近 <strong>${r.neighborStyle}</strong> 區分界線，表示你在日常工作中亦常展現 ${r.neighborStyle} 風格的行為傾向。`;
+    } else bNotice.classList.add("hidden");
+
+    const incMeta = [
+      { key: "Slight",   zh: "溫和傾向（Slight）",   hint: "靠近圓心：行為彈性較高，較易按情境切換不同風格" },
+      { key: "Moderate", zh: "中等傾向（Moderate）", hint: "居中位置：對所屬風格大部分描述都有明顯共鳴" },
+      { key: "Strong",   zh: "強烈傾向（Strong）",   hint: "靠近邊緣：該風格是極自然的舒適圈，表現鮮明" }
+    ];
+    const curInc = incMeta.find(x => x.key === r.inclination);
+    document.getElementById("inclinationExplain").innerHTML = `你的圓點屬於 <strong>${curInc.zh}</strong>——${curInc.hint}。無論靠近圓心或邊界均無優劣之分。`;
+    document.getElementById("inclinationCards").innerHTML = incMeta.map(m => `
+      <div class="inc-card ${m.key === r.inclination ? "active" : ""}">
+        ${renderMiniInclinationSVG(m.key, m.key === r.inclination)}
+        <strong>${m.zh}</strong><span>${m.hint}</span>
+      </div>
+    `).join("");
+
+    const coreNames = r.corePriorities.map(id => OCTANTS.find(o => o.id === id).priorityZh).join("、");
+    const extraNames = r.extraPriorities.map(id => OCTANTS.find(o => o.id === id).priorityZh).join("、");
+    document.getElementById("shadingNarrative").innerHTML = r.extraPriorities.length > 0
+      ? `典型 ${r.styleCode} 型同事的核心陰影涵蓋 <strong>${coreNames}</strong>；而你的個人陰影同時額外延伸至 <strong>${extraNames}</strong>（以直紋顯示），這是專屬於你的獨特能量組合。`
+      : `你的能量高度聚焦於 ${r.styleCode} 型的三項核心優先事項：<strong>${coreNames}</strong>。擁有 3 項或 5 項優先事項並無優劣之分，純粹反映你的注意力分佈。`;
+
+    document.getElementById("prioritiesBreakdown").innerHTML = r.activePriorities.map(pid => {
+      const oct = OCTANTS.find(o => o.id === pid);
+      const isExtra = r.extraPriorities.includes(pid);
+      return `<div class="para-item" style="margin:0; border-left-color:${QUAD_COLORS[oct.quad].main};">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+          <strong>${oct.priorityZh}（${oct.priorityEn}）</strong>
+          <span class="badge ${isExtra ? "badge-warn" : "badge-" + oct.quad}">${isExtra ? "★ 額外延伸項（直紋）" : "核心項（實色）"}</span>
+        </div>
+        <p style="margin:0; font-size:0.88rem; color:var(--text-secondary);">${oct.desc}</p>
+      </div>`;
+    }).join("");
+
+    // Tab 3–7
+    document.getElementById("profileStyleHeading").textContent = `你的 ${r.styleCode} 風格故事（閱讀、驗證與劃線）`;
+    renderParagraphs(record);
+    renderMotivators(record);
+    state.selectedConnectQuad = r.quad === "D" ? "S" : "D";
+    renderConnect(record);
+    renderActionSharing(record);
+    state.selectedIndexQuad = "ALL";
+    renderIndex(record);
+
+    switchReportTab("tabMaps");
+    showPageView("viewReport");
+  }
+
+  function renderParagraphs(record) {
+    const paras = STYLE_PROFILES[record.result.styleCode] || STYLE_PROFILES.C;
+    const marks = record.notes.marks || {};
+    const underlines = record.notes.underlines || [];
+
+    let cntYes = 0, cntUnsure = 0, cntNo = 0;
+    Object.values(marks).forEach(v => { if (v === "yes") cntYes++; else if (v === "unsure") cntUnsure++; else if (v === "no") cntNo++; });
+
+    document.getElementById("markCountsSummary").innerHTML = `
+      <span>已驗證 ${cntYes + cntUnsure + cntNo}/${paras.length} 段：</span>
+      <span class="badge" style="background:#DCFCE7;color:#166534;">✓ 似我 ${cntYes}</span>
+      <span class="badge" style="background:#FEF3C7;color:#92400E;">? 唔確定 ${cntUnsure}</span>
+      <span class="badge" style="background:#FEE2E2;color:#991B1B;">✗ 唔似 ${cntNo}</span>
+    `;
+    document.getElementById("underlineCounter").textContent = `已劃底線：${underlines.length} / 3 句`;
+    document.getElementById("disagreeCoachTip").classList.toggle("hidden", cntNo < 2);
+
+    const holder = document.getElementById("profileParagraphs");
+    holder.innerHTML = paras.map((p, pIdx) => {
+      const m = marks[pIdx] || "";
+      const mPrint = m === "yes" ? "✓ 似我" : (m === "no" ? "✗ 唔似" : (m === "unsure" ? "? 唔確定" : ""));
+      const sents = splitSentencesZh(p.text).map((s, sIdx) => {
+        const ulPos = underlines.findIndex(u => u.paraIdx === pIdx && u.sentIdx === sIdx);
+        const isUL = ulPos >= 0;
+        return `<span class="sent-span ${isUL ? "underlined" : ""}" data-pidx="${pIdx}" data-sidx="${sIdx}" role="button" tabindex="0" aria-pressed="${isUL}">${isUL ? `<span class="ul-chip">${ulPos + 1}</span>` : ""}${escapeHtml(s)}</span>`;
+      }).join("");
+
+      return `<div class="para-item ${m ? "marked-" + m : ""}">
+        <div class="para-header">
+          <span class="para-tag">${p.tag}</span>
+          ${mPrint ? `<span class="print-mark-badge">${mPrint}</span>` : ""}
+          <div class="seg-mark no-print" role="group" aria-label="標記此段是否貼合你">
+            <button type="button" class="seg-btn ${m === "yes" ? "active-yes" : ""}" data-pidx="${pIdx}" data-mark="yes" aria-pressed="${m === "yes"}">✓ 似我</button>
+            <button type="button" class="seg-btn ${m === "unsure" ? "active-unsure" : ""}" data-pidx="${pIdx}" data-mark="unsure" aria-pressed="${m === "unsure"}">? 唔確定</button>
+            <button type="button" class="seg-btn ${m === "no" ? "active-no" : ""}" data-pidx="${pIdx}" data-mark="no" aria-pressed="${m === "no"}">✗ 唔似</button>
+          </div>
+        </div>
+        <p style="margin:0; font-size:1rem; line-height:1.78;">${sents}</p>
+        <div class="para-hint-line no-print">提示：輕點上方任何一句話即可劃底線標記（上限 3 句）</div>
+      </div>`;
+    }).join("");
+
+    holder.querySelectorAll(".seg-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const pIdx = Number(btn.dataset.pidx), mk = btn.dataset.mark;
+        record.notes.marks[pIdx] = record.notes.marks[pIdx] === mk ? "" : mk;
+        renderParagraphs(record);
+        if (!state.isAdminPreview) await Api.updateMyNotes(record);
+      });
+    });
+
+    const toggleUL = async (el) => {
+      const pIdx = Number(el.dataset.pidx), sIdx = Number(el.dataset.sidx);
+      const rawSent = splitSentencesZh(paras[pIdx].text)[sIdx];
+      const idx = record.notes.underlines.findIndex(u => u.paraIdx === pIdx && u.sentIdx === sIdx);
+      if (idx >= 0) record.notes.underlines.splice(idx, 1);
+      else {
+        if (record.notes.underlines.length >= 3) { showToast("已選滿 3 句！請先點擊取消其中一句再換選"); return; }
+        record.notes.underlines.push({ paraIdx: pIdx, sentIdx: sIdx, text: rawSent });
+      }
+      renderParagraphs(record);
+      renderActionSharing(record);
+      if (!state.isAdminPreview) await Api.updateMyNotes(record);
+    };
+
+    holder.querySelectorAll(".sent-span").forEach(sp => {
+      sp.addEventListener("click", () => toggleUL(sp));
+      sp.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleUL(sp); } });
+    });
+  }
+
+  function renderMotivators(record) {
+    const r = record.result;
+    const base = STYLE_MS[r.styleCode] || STYLE_MS.C;
+    const extraNames = r.extraPriorities.map(id => OCTANTS.find(o => o.id === id).priorityZh);
+
+    document.getElementById("motIntro").textContent = base.motIntro +
+      (extraNames.length ? ` 此外，有別於一般 ${r.styleCode} 型同事，你同時額外重視「${extraNames.join("、")}」，這亦為你帶來獨特的滿足感來源。` : "");
+    document.getElementById("strIntro").textContent = base.strIntro +
+      (extraNames.length ? ` 同時，當工作環境妨礙你發揮額外重視的「${extraNames.join("、")}」時，你亦會額外感到煩躁或受壓。` : "");
+
+    const motItems = base.mot.map(t => `<li><span>✦</span><span>${escapeHtml(t)}</span></li>`);
+    const strItems = base.str.map(t => `<li><span>▲</span><span>${escapeHtml(t)}</span></li>`);
+    r.extraPriorities.forEach(pid => {
+      const o = OCTANTS.find(x => x.id === pid), addon = EXTRA_PRIORITY_MS[pid];
+      if (addon) {
+        addon.mot.forEach(t => motItems.push(`<li class="extra-item"><span>★</span><span><strong>[${o.priorityZh}延伸]</strong> ${escapeHtml(t)}</span></li>`));
+        addon.str.forEach(t => strItems.push(`<li class="extra-item"><span>★</span><span><strong>[${o.priorityZh}延伸]</strong> ${escapeHtml(t)}</span></li>`));
+      }
+    });
+    document.getElementById("motList").innerHTML = motItems.join("");
+    document.getElementById("strList").innerHTML = strItems.join("");
+  }
+
+  function buildConnectCard(record, targetQuad) {
+    const r = record.result, qc = QUAD_COLORS[targetQuad], pair = INTERACTION_MATRIX[r.quad][targetQuad];
+    const targetPrios = qc.prios.map(id => OCTANTS.find(o => o.id === id));
+    const sharedCore = targetPrios.filter(o => r.corePriorities.includes(o.id));
+    const sharedExtra = targetPrios.filter(o => r.extraPriorities.includes(o.id));
+
+    let bridge = "";
+    if (sharedExtra.length > 0) {
+      bridge = `<div style="margin:12px 0; padding:12px 14px; border-radius:8px; background:#FEF9C3; border:1px solid #F59E0B; font-size:0.9rem; color:#78350F;">
+        <strong>你的個人化共通亮點：</strong>有別於典型 ${r.styleCode} 型同事，你透過延伸陰影與 ${targetQuad} 型同事共享了 <strong>「${sharedExtra.map(o => o.priorityZh).join("、")}」</strong> 優先事項，合作時更容易讀懂對方的節奏！
+      </div>`;
+    } else if (sharedCore.length > 0) {
+      bridge = `<div style="margin:12px 0; padding:12px 14px; border-radius:8px; background:${qc.light}; border:1px solid ${qc.main}; font-size:0.9rem; color:${qc.dark};">
+        <strong>你們的天然共通點：</strong>你與 ${targetQuad} 型同事同樣重視 <strong>「${sharedCore.map(o => o.priorityZh).join("、")}」</strong>，合作初期可從這些共同價值切入建立默契。
+      </div>`;
+    } else {
+      bridge = `<div style="margin:12px 0; padding:12px 14px; border-radius:8px; background:#F1F5F9; border:1px solid #CBD5E1; font-size:0.9rem; color:#334155;">
+        <strong>高互補協作提示：</strong>你的核心優先事項與 ${targetQuad} 型幾乎完全互補（對方重視 ${targetPrios.map(o => o.priorityZh).join("、")}），一旦對齊目標最能補齊彼此盲點！
+      </div>`;
+    }
+
+    return `<div style="border:1.5px solid ${qc.main}; border-radius:14px; padding:18px; background:#fff; margin-bottom:16px;">
+      <div class="maps-grid" style="align-items:center;">
+        <div style="text-align:center;">
+          <div style="max-width:250px; margin:0 auto;">${renderConnectMapSVG(r, targetQuad)}</div>
+          <div style="margin-top:6px; font-size:0.82rem; color:var(--text-muted);">你（${r.styleCode} 型）→ 連結 ${targetQuad} 型（${qc.name}）</div>
+        </div>
+        <div>
+          <span class="badge badge-${targetQuad}">對象：${targetQuad} 型（${qc.name} · ${qc.en}）</span>
+          <h3 style="margin:8px 0 6px; font-size:1.18rem;">你與 ${targetQuad} 型同事的互動化學反應</h3>
+          <p style="margin:0 0 10px; font-size:0.94rem; color:var(--text-secondary);">${pair.reaction}</p>
+          <div style="font-size:0.86rem; margin-bottom:8px;">
+            <strong>在你眼中，對方有時可能顯得：</strong>
+            ${pair.perceptions.map(w => `<span class="badge badge-neutral" style="margin:2px;">${w}</span>`).join("")}
+          </div>
+          ${bridge}
+        </div>
+      </div>
+
+      <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border-light);">
+        <h4 style="margin:0 0 8px; font-size:0.96rem;">讀懂 ${targetQuad} 型行為背後的三大動力</h4>
+        <div class="grid-3">
+          ${targetPrios.map(o => `<div style="padding:10px 12px; border-radius:8px; background:var(--surface-alt); border:1px solid var(--border-light); font-size:0.86rem;">
+            <strong>${o.priorityZh}（${o.priorityEn}）</strong> ${r.activePriorities.includes(o.id) ? `<span class="badge badge-${targetQuad}" style="font-size:0.72rem;">你亦重視</span>` : ""}
+            <p style="margin:4px 0 0; color:var(--text-secondary);">${o.desc}</p>
+          </div>`).join("")}
+        </div>
+      </div>
+
+      <div style="margin-top:16px;">
+        <h4 style="margin:0 0 10px; font-size:1rem;">三大職場情境實戰策略（專為 ${r.styleCode} 型度身設計）</h4>
+        <div class="scenario-box">
+          <h4>① 提升日常溝通效能</h4>
+          <p style="margin:0; font-size:0.9rem; color:var(--text-secondary);">${pair.effective.summary}</p>
+          <ul>${pair.effective.tips.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
+        </div>
+        <div class="scenario-box">
+          <h4>② 共同解難與決策</h4>
+          <p style="margin:0; font-size:0.9rem; color:var(--text-secondary);">${pair.problemSolving.summary}</p>
+          <ul>${pair.problemSolving.tips.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
+        </div>
+        <div class="scenario-box" style="margin-bottom:0;">
+          <h4>③ 面對張力與意見分歧時</h4>
+          <p style="margin:0; font-size:0.9rem; color:var(--text-secondary);">${pair.tension.summary}</p>
+          <ul>${pair.tension.tips.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function renderConnect(record) {
+    const activeQ = state.selectedConnectQuad;
+    document.querySelectorAll(".qsw-btn").forEach(btn => {
+      const tq = btn.dataset.targetq;
+      btn.className = "qsw-btn" + (tq === activeQ ? ` active-${tq}` : "");
+    });
+    document.getElementById("connectDetailContainer").innerHTML = buildConnectCard(record, activeQ);
+    document.getElementById("connectPrintAllContainer").innerHTML = ["D", "I", "S", "C"].map(q => buildConnectCard(record, q)).join("");
+  }
+
+  function renderActionSharing(record) {
+    const r = record.result;
+    const strategies = ACTION_STRATEGIES[r.styleCode] || ACTION_STRATEGIES.C;
+    document.getElementById("actionPlanTitle").textContent = `${record.name}（${r.styleCode} 型）的三大職場效能提升策略`;
+    document.getElementById("actionStrategiesList").innerHTML = strategies.map((s, idx) => `
+      <div class="action-card">
+        <div class="action-num">${idx + 1}</div>
+        <div style="flex:1;">
+          <h3 style="margin:0 0 6px; font-size:1.06rem;">${escapeHtml(s.title)}</h3>
+          <p style="margin:0 0 8px; font-size:0.92rem; color:var(--text-secondary);">${escapeHtml(s.why)}</p>
+          <ul style="margin:0; padding-left:20px; font-size:0.92rem;">${s.bullets.map(b => `<li style="margin-bottom:4px;">${escapeHtml(b)}</li>`).join("")}</ul>
+        </div>
+      </div>
+    `).join("");
+
+    const prioText = r.activePriorities.map(id => OCTANTS.find(o => o.id === id).priorityZh).join("、");
+    document.getElementById("sharingSummaryBox").innerHTML = `
+      <div style="font-size:0.94rem;">
+        <strong>1. 我的風格：</strong>${r.styleCode} 型（${r.inclinationZh}）<br>
+        <strong>2. 我的優先事項：</strong>${prioText}
+      </div>
+    `;
+
+    const ul = record.notes.underlines || [];
+    const box = document.getElementById("sharingExamplesList");
+    if (ul.length === 0) {
+      box.innerHTML = `<div class="para-item" style="text-align:center; color:var(--text-muted); border-left-color:var(--border);">
+        你尚未於「3. 風格故事與標記」點選句子。
+        <button class="btn btn-secondary btn-sm no-print" style="margin-left:8px;" type="button" onclick="switchReportTab('tabProfile')">立即前往劃線 →</button>
+      </div>`;
+      return;
+    }
+
+    box.innerHTML = ul.map((item, idx) => {
+      const key = `${item.paraIdx}_${item.sentIdx}`;
+      const val = (record.notes.examples || {})[key] || "";
+      return `<div class="para-item" style="border-left-color:#CA8A04;">
+        <div style="font-size:0.82rem; font-weight:800; color:var(--primary); margin-bottom:4px;">劃底線金句 #${idx + 1}</div>
+        <blockquote style="margin:0 0 10px; padding:8px 12px; background:#FEF9C3; border-left:4px solid #CA8A04; border-radius:4px; font-weight:600;">「${escapeHtml(item.text)}」</blockquote>
+        <div class="field">
+          <label for="ex_${key}">我的真實工作 / 日常例子：</label>
+          <textarea id="ex_${key}" data-exkey="${key}" placeholder="例如：上次開會趕死線時，我第一時間……">${escapeHtml(val)}</textarea>
+        </div>
+      </div>`;
+    }).join("");
+
+    box.querySelectorAll("textarea").forEach(ta => {
+      ta.addEventListener("input", () => {
+        if (!record.notes.examples) record.notes.examples = {};
+        record.notes.examples[ta.dataset.exkey] = ta.value;
+      });
+      ta.addEventListener("blur", () => { if (!state.isAdminPreview) Api.updateMyNotes(record); });
+    });
+  }
+
+  function renderIndex(record) {
+    const r = record.result, filterQ = state.selectedIndexQuad;
+    document.querySelectorAll("#indexFilterBtns button").forEach(b => {
+      b.className = `btn btn-sm ${b.dataset.idxq === filterQ ? "btn-primary" : "btn-secondary"}`;
+    });
+    const order = ["DC", "D", "DI", "ID", "I", "IS", "SI", "S", "SC", "CS", "C", "CD"];
+    const visible = filterQ === "ALL" ? order : order.filter(c => STYLE_INDEX[c].quad === filterQ);
+
+    document.getElementById("styleIndexList").innerHTML = visible.map(code => {
+      const info = STYLE_INDEX[code], qc = QUAD_COLORS[info.quad], isMine = code === r.styleCode;
+      const prioObjs = info.priorities.map(id => OCTANTS.find(o => o.id === id));
+      const shared = prioObjs.filter(o => r.activePriorities.includes(o.id));
+      const diff = prioObjs.filter(o => !r.activePriorities.includes(o.id));
+      const note = isMine
+        ? `這正是你目前落點的風格！可對照上列「過度使用」與「成長焦點」，檢視自己在高壓下的自然傾向。`
+        : (shared.length > 0
+            ? `與你的連結：你們同樣重視「${shared.map(o => o.priorityZh).join("、")}」；${diff.length ? `但在「${diff.map(o => o.priorityZh).join("、")}」上節奏不同，合作時可互相遷就。` : "整體工作動力非常接近！"}`
+            : `與你的連結：你們的核心優先事項互補度極高（對方著重「${prioObjs.map(o => o.priorityZh).join("、")}」），最能補齊彼此盲點。`);
+
+      return `<div class="idx-card ${isMine ? "is-mine" : ""}">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div><span class="badge badge-${info.quad}" style="font-size:0.9rem;">${code} 型</span>${isMine ? `<span class="badge badge-info" style="margin-left:6px;">★ 你的風格</span>` : ""}</div>
+          <div style="font-size:0.84rem; font-weight:700; color:${qc.dark};">三大優先事項：${prioObjs.map(o => o.priorityZh).join(" · ")}</div>
+        </div>
+        <div class="idx-meta-grid">
+          <div><strong>核心目標：</strong>${info.goals}</div>
+          <div><strong>評價他人準則：</strong>${info.evaluatesBy}</div>
+          <div><strong>影響他人方式：</strong>${info.influencesBy}</div>
+          <div><strong>過度使用時：</strong>${info.overuses}</div>
+          <div><strong>壓力下傾向：</strong>${info.underPressure}</div>
+          <div><strong>內心顧慮：</strong>${info.fears}</div>
+          <div style="grid-column:1 / -1;"><strong>效能提升方向：</strong>${info.growth}</div>
+        </div>
+        <div style="font-size:0.88rem; color:var(--text-secondary); padding:8px 10px; background:${qc.light}; border-radius:6px;">
+          <strong>對 ${escapeHtml(record.name)}（${r.styleCode} 型）的協作提示：</strong>${note}
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  function showEmptyWithLocalList() {
+    const list = Api.getMyRecords();
+    const box = document.getElementById("emptyLocalList");
+    if (list.length > 0) {
+      box.innerHTML = `<div style="font-weight:700; margin-bottom:8px;">此裝置儲存的個人報告：</div>` +
+        list.slice(0, 6).map(r => `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; border:1px solid var(--border-light); border-radius:8px; margin-bottom:8px;">
+            <div><strong>${escapeHtml(r.name)}</strong> <span class="badge badge-${r.result.quad}">${r.result.styleCode}</span><div style="font-size:0.78rem;color:var(--text-muted);">${escapeHtml(r.sessionCode)}</div></div>
+            <a class="btn btn-secondary btn-sm" href="report.html?id=${encodeURIComponent(r.id)}&token=${encodeURIComponent(r.token)}">開啟</a>
+          </div>
+        `).join("");
+    }
+    showPageView("viewEmpty");
+  }
+
+  async function bootReport() {
+    showPageView("viewLoading");
+    const params = new URLSearchParams(location.search);
+
+    // Priority 1: Share hash #r=...
+    if (location.hash.startsWith("#r=")) {
+      const rec = decodeShareHash(location.hash);
+      if (rec) { renderReport(rec, false); return; }
+    }
+
+    // Priority 2: Authenticated trainer handoff from admin.html
+    if (params.get("admin_view") === "1") {
+      const handoff = Api.getAdminPreviewHandoff(params.get("id"));
+      if (handoff) { renderReport(handoff, true); return; }
+    }
+
+    // Priority 3: Participant private link ?id=...&token=...
+    const id = params.get("id"), token = params.get("token");
+    if (id && token) {
+      const res = await Api.fetchMyReport(id, token);
+      if (res.status === "ok" && res.record) { renderReport(res.record, false); return; }
+      if (res.status === "held") {
+        document.getElementById("heldBatchBadge").textContent = `場次：${res.sessionCode} · 待現場解鎖`;
+        document.getElementById("heldTitle").textContent = `${res.displayName || "參加者"}，你的報告將於工作坊現場解鎖`;
+        showPageView("viewHeld");
+        return;
+      }
+      showEmptyWithLocalList();
+      return;
+    }
+
+    // Priority 4: Direct visit to report.html -> open latest local record if released
+    const localList = Api.getMyRecords();
+    if (localList.length > 0) {
+      const latest = localList[0];
+      const res = await Api.fetchMyReport(latest.id, latest.token);
+      if (res.status === "ok" && res.record) { renderReport(res.record, false); return; }
+      if (res.status === "held") {
+        document.getElementById("heldBatchBadge").textContent = `場次：${res.sessionCode} · 待現場解鎖`;
+        document.getElementById("heldTitle").textContent = `${res.displayName || "參加者"}，你的報告將於工作坊現場解鎖`;
+        showPageView("viewHeld");
+        return;
+      }
+    }
+    showEmptyWithLocalList();
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    bootReport();
+
+    document.getElementById("btnRecheckRelease").addEventListener("click", () => bootReport());
+    document.querySelectorAll("#viewReport .tab-btn").forEach(btn => btn.addEventListener("click", () => switchReportTab(btn.dataset.tab)));
+    document.getElementById("btnJumpToSharing").addEventListener("click", () => switchReportTab("tabAction"));
+    document.querySelectorAll(".qsw-btn").forEach(btn => btn.addEventListener("click", () => { state.selectedConnectQuad = btn.dataset.targetq; if (state.currentRecord) renderConnect(state.currentRecord); }));
+    document.querySelectorAll("#indexFilterBtns button").forEach(btn => btn.addEventListener("click", () => { state.selectedIndexQuad = btn.dataset.idxq; if (state.currentRecord) renderIndex(state.currentRecord); }));
+
+    document.getElementById("btnOpenHistory").addEventListener("click", () => {
+      const list = Api.getMyRecords();
+      const rows = list.length === 0
+        ? `<p style="color:var(--text-muted);">此裝置暫未有個人評估紀錄。</p>`
+        : list.slice(0, 12).map(r => `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border-light);">
+              <div><strong>${escapeHtml(r.name)}</strong> <span class="badge badge-${r.result.quad}">${r.result.styleCode}</span><div style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(r.sessionCode)} · ${new Date(r.createdAt).toLocaleString("zh-HK")}</div></div>
+              <a class="btn btn-secondary btn-sm" href="report.html?id=${encodeURIComponent(r.id)}&token=${encodeURIComponent(r.token)}">開啟</a>
+            </div>
+          `).join("");
+      openModal(`<h3 style="margin:0 0 8px;">我的個人紀錄</h3><p style="margin:0 0 12px;font-size:0.84rem;color:var(--text-muted);">僅顯示本裝置的個人提交紀錄。</p><div>${rows}</div><div style="display:flex;justify-content:flex-end;margin-top:14px;"><button class="btn btn-primary btn-sm" type="button" onclick="closeModal()">關閉</button></div>`);
+    });
+
+    document.getElementById("btnDownloadShadingPng").addEventListener("click", () => {
+      if (!state.currentRecord) return;
+      downloadSvgAsPng(document.getElementById("shadingMapSvgHolder").innerHTML, `WorkStyle_Shading_${state.currentRecord.name}.png`, `${state.currentRecord.name} — ${state.currentRecord.result.styleCode} 型優先事項陰影圖`);
+    });
+    document.getElementById("btnDownloadDotPng").addEventListener("click", () => {
+      if (!state.currentRecord) return;
+      downloadSvgAsPng(document.getElementById("dotMapSvgHolder").innerHTML, `WorkStyle_DotMap_${state.currentRecord.name}.png`, `${state.currentRecord.name} — ${state.currentRecord.result.styleCode} 型圓點地圖`);
+    });
+    document.getElementById("btnCopyBookmark").addEventListener("click", async () => {
+      if (!state.currentRecord) return;
+      const url = new URL(`report.html?id=${encodeURIComponent(state.currentRecord.id)}&token=${encodeURIComponent(state.currentRecord.token)}`, location.href).href;
+      try { await navigator.clipboard.writeText(url); showToast("已複製你的私人專屬報告連結（請勿外傳）"); }
+      catch { prompt("請複製你的專屬報告連結：", url); }
+    });
+    document.getElementById("btnShareLink").addEventListener("click", async () => {
+      if (!state.currentRecord) return;
+      const url = encodeShareHash(state.currentRecord);
+      if (navigator.share) {
+        try { await navigator.share({ title: `${state.currentRecord.name} 的職場風格報告`, text: `我的 WorkStyle Compass 風格係 ${state.currentRecord.result.styleCode} 型`, url }); return; } catch {}
+      }
+      try { await navigator.clipboard.writeText(url); showToast("已複製報告分享連結！"); }
+      catch { prompt("請複製報告分享連結：", url); }
+    });
+    document.getElementById("btnExportJson").addEventListener("click", () => {
+      if (!state.currentRecord) return;
+      const blob = new Blob([JSON.stringify(state.currentRecord, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.download = `WorkStyle_${state.currentRecord.name}_${state.currentRecord.result.styleCode}.json`;
+      a.href = URL.createObjectURL(blob); a.click();
+      showToast("已下載個人備份檔 (.json)");
+    });
+
+    const doPrint = (compact) => {
+      document.body.classList.toggle("print-compact", compact);
+      window.print();
+      setTimeout(() => document.body.classList.remove("print-compact"), 500);
+    };
+    document.getElementById("btnPrintReport").addEventListener("click", () => doPrint(true));
+    document.getElementById("btnPrintCompact").addEventListener("click", () => doPrint(true));
+    document.getElementById("btnPrintFull").addEventListener("click", () => doPrint(false));
+
+    document.getElementById("btnCopySharingText").addEventListener("click", async () => {
+      const rec = state.currentRecord;
+      if (!rec) return;
+      const ul = rec.notes.underlines || [];
+      const lines = [
+        `【WorkStyle Compass 個人分享卡】`,
+        `稱呼：${rec.name}`,
+        `風格：${rec.result.styleCode} 型（${rec.result.inclinationZh}）`,
+        `優先事項：${rec.result.activePriorities.map(id => OCTANTS.find(o => o.id === id).priorityZh).join("、")}`,
+        ``, `最能代表我的句子與例子：`
+      ];
+      ul.forEach((u, i) => {
+        const ex = (rec.notes.examples || {})[`${u.paraIdx}_${u.sentIdx}`] || "（待補充例子）";
+        lines.push(`${i + 1}. 「${u.text}」\n   例子：${ex}`);
+      });
+      try { await navigator.clipboard.writeText(lines.join("\n")); showToast("已複製小組分享摘要"); }
+      catch { showToast("請改用列印 PDF 匯出"); }
+    });
+
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+    document.getElementById("modalBackdrop").addEventListener("click", e => { if (e.target.id === "modalBackdrop") closeModal(); });
+  });
+})();
+</script>
+</body>
+</html>
